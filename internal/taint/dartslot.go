@@ -33,13 +33,17 @@ func (s *state) elemSrc(dst *sg.Value, slots []Loc) []Loc {
 
 // readBehind is the other half of elemSrc for a model that hands out what slots hold (`l.first`, a call of `removeLast`):
 // the move of the row takes what is in the slot itself, mixed into the result, and this copies the object behind the slot
-// to the result, which has no class, field by field. skip is what the read of the slots by a key leaves out.
-func (s *state) readBehind(cc *callCtx, slots []Loc, dst Loc, mref *ModelRef, skip func(f found) bool) {
+// to the result, which has no class, field by field. notes are what the row says of the move; skip is what the read of the
+// slots by a key leaves out.
+func (s *state) readBehind(cc *callCtx, slots []Loc, dst Loc, mref *ModelRef, notes []*Uncertainty, skip func(f found) bool) {
 	base := s.whyFn(cc.in, "propagated by "+cc.sym)
 	hop := func(f found) *why {
 		w := base(f)
 		w.setModel(mref)
 		w.mk().keepsShape = true
+		if notes != nil {
+			w.setNotes(append(append([]*Uncertainty(nil), w.notes()...), notes...))
+		}
 		return w
 	}
 	for _, sl := range s.elemRefLocs(slots) {

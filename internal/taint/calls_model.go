@@ -430,6 +430,24 @@ func modelRef(symbol, role string, p model.Provenance) *ModelRef {
 	return &ModelRef{Symbol: symbol, Role: role, Origin: p.Origin, Rationale: p.Rationale}
 }
 
+// flowNotes are the notes that a move of a model row says of what it moves, for every way that the move is made.
+func (s *state) flowNotes(cc *callCtx, fl model.Flow) []*Uncertainty {
+	var notes []*Uncertainty
+	if fl.Approximate != "" {
+		notes = append(notes, s.newNote(cc.in, KindModelApproximation, fl.Approximate, cc.sym))
+	}
+	if fl.ContextDependent != "" {
+		notes = append(notes, s.newNote(cc.in, KindContextDependentSanitizer, fl.ContextDependent, cc.sym))
+	}
+	if fl.Assumed != "" {
+		notes = append(notes, s.newNote(cc.in, KindAssumedCall, fl.Assumed, cc.sym))
+	}
+	if fl.Channel {
+		notes = append(notes, s.channelNote(cc.in.Pos))
+	}
+	return notes
+}
+
 func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string, mref *ModelRef) {
 	defer s.follow(false, false)() // each move says what it does to the places (movePlace)
 	for _, fl := range flows {
@@ -518,7 +536,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 				l = s.throughHandle(l)
 			}
 			if from.Cell != "" && o == nil && to.Kind == model.SelResult && !to.All && to.Cell+to.Field+to.Part == "" && to.Index < len(cc.roots) && s.noClass(cc.roots[to.Index].V) {
-				s.readBehind(cc, l, Loc{cc.roots[to.Index], ""}, mref, skip)
+				s.readBehind(cc, l, Loc{cc.roots[to.Index], ""}, mref, s.flowNotes(cc, fl), skip)
 			}
 			fs := s.flatten(l)
 			if skip != nil {
@@ -563,19 +581,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 					rs = append(rs, here...)
 				}
 			}
-			var approx []*Uncertainty
-			if fl.Approximate != "" {
-				approx = append(approx, s.newNote(cc.in, KindModelApproximation, fl.Approximate, cc.sym))
-			}
-			if fl.ContextDependent != "" {
-				approx = append(approx, s.newNote(cc.in, KindContextDependentSanitizer, fl.ContextDependent, cc.sym))
-			}
-			if fl.Assumed != "" {
-				approx = append(approx, s.newNote(cc.in, KindAssumedCall, fl.Assumed, cc.sym))
-			}
-			if fl.Channel {
-				approx = append(approx, s.channelNote(cc.in.Pos))
-			}
+			approx := s.flowNotes(cc, fl)
 			base := s.whyFn(cc.in, "propagated by "+cc.sym)
 			hop := func(f found) *why {
 				w := base(f)
@@ -610,18 +616,7 @@ func (s *state) applyFlows(call *callCtx, flows []model.Flow, o *op, desc string
 		if s.varargsUnknown(cc, from) || s.varargsUnknown(cc, to) {
 			approx = []*Uncertainty{s.newNote(cc.in, KindModelApproximation, varargUnknownText, cc.sym)}
 		}
-		if fl.Approximate != "" {
-			approx = append(approx, s.newNote(cc.in, KindModelApproximation, fl.Approximate, cc.sym))
-		}
-		if fl.ContextDependent != "" {
-			approx = append(approx, s.newNote(cc.in, KindContextDependentSanitizer, fl.ContextDependent, cc.sym))
-		}
-		if fl.Assumed != "" {
-			approx = append(approx, s.newNote(cc.in, KindAssumedCall, fl.Assumed, cc.sym))
-		}
-		if fl.Channel {
-			approx = append(approx, s.channelNote(cc.in.Pos))
-		}
+		approx = append(approx, s.flowNotes(cc, fl)...)
 		// a cell written to the same kind of cell (`arg0[] -> result[]`, `arg0[k] -> result[k]`: a copy of a container) keeps the
 		// elements apart as they were: it adds no container_element_imprecision, which says that they are not told apart
 		sameCell := to.Cell != "" && from.Cell == to.Cell && from.KeyArg == to.KeyArg
