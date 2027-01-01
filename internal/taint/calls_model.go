@@ -230,14 +230,14 @@ func (s *state) readElems(cc *callCtx) {
 	if cc.in.Elems == ir.ElemsEntries && cc.recv != nil {
 		dst = s.writeLocs(cc.in.Args[0])
 	}
-	s.copyLocsKeepingShape(base, dst, "copy elements", cc.in)
+	s.copyLocsKeepingShape(base, dst, "copy elements", cc.in, nil)
 	switch cc.in.Elems {
 	case ir.ElemsElement:
-		s.copyLocsKeepingShape(suffix(base, "[]"), dst, "read element", cc.in)
+		s.copyLocsKeepingShape(suffix(base, "[]"), dst, "read element", cc.in, nil)
 	case ir.ElemsCopy:
 		// a step of a loop and an index read what the cells of the new collection point to: what is at the root of the operand
 		// goes there too
-		s.copyLocsKeepingShape(base, suffix(suffix(dst, "[]"), "*"), "copy elements", cc.in)
+		s.copyLocsKeepingShape(base, suffix(suffix(dst, "[]"), "*"), "copy elements", cc.in, nil)
 	}
 }
 

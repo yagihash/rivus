@@ -51,7 +51,7 @@ func tellsContainerCells(lang ir.Lang) bool {
 
 // flatCauseOfNotes names the note that stopped a hop from being plain, or flatNone when the notes do not: the notes of the
 // container elements (in the languages of tellsContainerCells), those of a dynamic call when the cell is small (Go), and a
-// pointer alias that was told.
+// pointer alias that was told. In Dart, neither does unresolved_callee.
 func flatCauseOfNotes(notes []*Uncertainty, lang ir.Lang, dynamicOK, aliasTold bool) flatCause {
 	for _, n := range notes {
 		switch {
@@ -63,6 +63,10 @@ func flatCauseOfNotes(notes []*Uncertainty, lang ir.Lang, dynamicOK, aliasTold b
 			if lang != ir.LangGo || !dynamicOK {
 				return flatDynamic
 			}
+		case n.Kind == KindUnresolvedCallee && lang == ir.LangDart:
+			// which function it is is not known, which says nothing of the places: a call that is not read at all is an
+			// "unmodeled" hop, which is flat by its step (flatCauseOf)
+			continue
 		case n.Kind == KindPointerAlias:
 			if aliasTold {
 				continue

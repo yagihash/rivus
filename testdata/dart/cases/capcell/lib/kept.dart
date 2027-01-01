@@ -1,5 +1,6 @@
 // A closure that captured an object and only reads fields of it keeps the fields apart when it leaves the function that
-// made it: what it hands back of one field holds nothing of another one.
+// made it: what it hands back of one field holds nothing of another one. So does one that calls a method of it, or a
+// function with it, that does no more with the object.
 //
 // A closure that does anything else with the object puts all that the object holds in one place
 // (internal/taint/capfields.go says why). The functions whose names end in KnownC are the false positives that are left so.
@@ -177,7 +178,7 @@ void methodF() {
   sink(methodOf(Pair('l', source()))());
 }
 
-void methodKnownC() {
+void methodC() {
   sink(methodOf(Pair(source(), 'r'))());
 }
 
@@ -185,7 +186,7 @@ void argF() {
   sink(argOf(Pair('l', source()))());
 }
 
-void argKnownC() {
+void argC() {
   sink(argOf(Pair(source(), 'r'))());
 }
 
@@ -203,4 +204,51 @@ void nestedF() {
 
 void nestedKnownC() {
   sink(nestedRightOf(Pair(source(), 'r'))()());
+}
+
+// The method, or the function, that the closure calls with the captured object reads a field that noSuchMethod answers,
+// which is not followed as a read of another field: the object is not kept apart.
+class ReadsPlain {
+  final Plain inner;
+  ReadsPlain(this.inner);
+  String read() => inner.data;
+}
+
+String dataIn(Plain p) => p.data;
+
+String Function() methodDataOf(ReadsPlain r) => () => r.read();
+String Function() argDataOf(Plain p) => () => dataIn(p);
+
+void openMethodF() {
+  sink(methodDataOf(ReadsPlain(Fake(source())))());
+}
+
+void openArgF() {
+  sink(argDataOf(Fake(source()))());
+}
+
+// A function that is kept in a field and hands back what it is given: the fields of it stay apart in the summary of the
+// method that calls the field.
+class Cfg {
+  final String path, addr;
+  Cfg(this.path, this.addr);
+}
+
+Cfg same(Cfg c) => c;
+
+class Opener {
+  late Cfg Function(Cfg) by;
+  Cfg open(Cfg c) => by(c);
+}
+
+void fieldFnPathF() {
+  final o = Opener();
+  o.by = same;
+  sink(o.open(Cfg(source(), 'a')).path);
+}
+
+void fieldFnAddrC() {
+  final o = Opener();
+  o.by = same;
+  sink(o.open(Cfg('p', source())).path);
 }
