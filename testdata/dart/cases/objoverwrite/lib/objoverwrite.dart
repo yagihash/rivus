@@ -673,3 +673,36 @@ void thenN() async {
   await o.later('c20').then((_) {});
   sink(o.v);
 }
+
+// the late write is made by a call after the suspension, or the unawaited call is made by a function that does not suspend
+Future<void> setLater(Timed o, String s) async {
+  o.v = 'c20';
+  await Future<void>.delayed(Duration.zero);
+  o.put(s);
+}
+
+void startTwice(Timed o, String s) {
+  o.twice(s);
+}
+
+extension on Timed {
+  void put(String s) {
+    v = s;
+  }
+}
+
+void lateThroughCallN() async {
+  final o = Timed();
+  setLater(o, source());
+  o.v = 'c10';
+  await Future<void>.delayed(Duration.zero);
+  sink(o.v);
+}
+
+void twiceThroughWrapperN() async {
+  final o = Timed();
+  startTwice(o, source());
+  o.v = 'c10';
+  await Future<void>.delayed(Duration.zero);
+  sink(o.v);
+}
