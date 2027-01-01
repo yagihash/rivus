@@ -43,6 +43,19 @@ func diff(a, b reflect.Value, path string) string {
 				return d
 			}
 		}
+	case reflect.Map:
+		if a.Len() != b.Len() {
+			return fmt.Sprintf("%s (length %d and %d)", path, a.Len(), b.Len())
+		}
+		for it := a.MapRange(); it.Next(); {
+			v := b.MapIndex(it.Key())
+			if !v.IsValid() {
+				return fmt.Sprintf("%s (no key %v)", path, it.Key())
+			}
+			if d := diff(it.Value(), v, fmt.Sprintf("%s[%v]", path, it.Key())); d != "" {
+				return d
+			}
+		}
 	case reflect.String:
 		if a.String() != b.String() {
 			return fmt.Sprintf("%s (%q and %q)", path, a.String(), b.String())

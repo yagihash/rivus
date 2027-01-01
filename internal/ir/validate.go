@@ -1,6 +1,10 @@
 package ir
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"slices"
+)
 
 // shape is how many locals an op writes and reads.
 type shape struct {
@@ -236,6 +240,9 @@ func validateInstr(in Instr, nparams int, w string, local func(LocalID, string) 
 		if in.Callee == nil {
 			return need(false, "no callee")
 		}
+		if err := in.Callee.checkInherit(); err != nil {
+			return err
+		}
 		switch in.Callee.Kind {
 		case CalleeStatic:
 			if err := need(in.Callee.Symbol != "" || in.Callee.Func != "", "a static callee with neither a function nor a symbol"); err != nil {
@@ -327,6 +334,19 @@ func validateTerm(f *Func, b Block, where string, local func(LocalID, string) er
 		last := len(b.Instrs) - 1
 		if t.Kind != TermThrow && (last < 0 || b.Instrs[last].Op != OpCall) {
 			return fmt.Errorf("%s: an exception edge from a block that ends neither in a call nor in a throw", where)
+		}
+	}
+	return nil
+}
+
+// checkInherit refuses an inherit that names what the call cannot run: it would leave every candidate out.
+func (c *Callee) checkInherit() error {
+	if len(c.Inherit) > 0 && c.Kind != CalleeDynamic {
+		return errors.New("inherit on a callee that is not dynamic")
+	}
+	for class, id := range c.Inherit {
+		if class == "" || !slices.Contains(c.Candidates, id) {
+			return fmt.Errorf("inherit of class %q: %q is not a candidate of the call", class, id)
 		}
 	}
 	return nil

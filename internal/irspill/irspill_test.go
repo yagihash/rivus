@@ -50,6 +50,18 @@ func fill(r *rand.Rand, v reflect.Value, depth int) {
 		for i := 0; i < n; i++ {
 			fill(r, v.Index(i), depth+1)
 		}
+	case reflect.Map:
+		n := r.Intn(4)
+		if depth > 6 || n == 0 {
+			return
+		}
+		v.Set(reflect.MakeMapWithSize(v.Type(), n))
+		for range n {
+			k, e := reflect.New(v.Type().Key()).Elem(), reflect.New(v.Type().Elem()).Elem()
+			fill(r, k, depth+1)
+			fill(r, e, depth+1)
+			v.SetMapIndex(k, e)
+		}
 	case reflect.String:
 		words := []string{"", "a", "x/y.Z", "(*pkg.T).M", "string", "[]*pkg.T", "name", "f.go", "g.go", "héllo\x00\xff", strings.Repeat("c", 300)}
 		if r.Intn(5) == 0 {
@@ -111,6 +123,7 @@ func TestIRSpillRoundTripShapes(t *testing.T) {
 		"closed world flags": {ID: "p.J", Blocks: []ir.Block{{Instrs: []ir.Instr{
 			{Op: ir.OpCall, Callee: &ir.Callee{Kind: ir.CalleeStatic, Func: "p.K", Recv: true, ClosedWorld: true}},
 			{Op: ir.OpCall, Callee: &ir.Callee{Kind: ir.CalleeStatic, Func: "p.K", Recv: true, ClosedWorld: true, ClosedWorldDoubt: true, Makes: "p.T", Super: true}},
+			{Op: ir.OpCall, Callee: &ir.Callee{Kind: ir.CalleeDynamic, Symbol: "p.T.m", Candidates: []ir.FuncID{"p.K", "p.L"}, Inherit: map[ir.TypeID]ir.FuncID{"p.S": "p.K", "p.U": "p.L"}}},
 		}}}},
 		"zero positions in the list": {ID: "p.I", Blocks: []ir.Block{{Instrs: []ir.Instr{{Op: ir.OpCall, ArgPos: []ir.Pos{{}, {File: "a", Offset: 5}, {}}}}}}},
 	}

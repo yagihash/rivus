@@ -109,14 +109,14 @@ func (m *builtTypes) returned(fn *sg.Func, seen map[*sg.Func]bool) string {
 
 // reachable leaves out of the candidates fns of a call of Dart through an interface the ones that a receiver of
 // the type c cannot reach, as a guard of the same call is left out for an argument of that type (excludes).
-func (m *builtTypes) reachable(c string, fns []*sg.Func) []*sg.Func {
-	all := receiverTypes(fns, true)
-	if c == "" || all == nil {
+func (m *builtTypes) reachable(c string, fns []*sg.Func, inherit map[ir.TypeID]ir.FuncID) []*sg.Func {
+	specs := receiverSpecs(fns, true, inherit)
+	if c == "" || specs == nil {
 		return fns
 	}
 	var out []*sg.Func
 	for i, fn := range fns {
-		if !(&dispatchSpec{recv: all[i], all: all}).excludes(c) {
+		if !specs[i].excludes(c) {
 			out = append(out, fn)
 		}
 	}
