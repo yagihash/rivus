@@ -19,18 +19,19 @@ func TestUnconfirmedWays(t *testing.T) {
 		entry  string
 		reason string
 	}{
-		"Scratch":          {"arg0>global example.com/lib.scratch: cannot confirm", onlyScratch},
-		"Classed":          {"arg0>global example.com/lib.pools: cannot confirm", onlyScratch},
-		"Share":            {"arg0>global example.com/lib.Shared: not in the row", ""},
-		"Remember":         {"arg0>global example.com/lib.Last: not in the row", ""},
-		"Discard":          {"arg0>global example.com/lib.sink: cannot confirm", onlyUnread},
-		"Publish":          {"arg0>global example.com/lib.Sink: not in the row", ""},
-		"Stash":            {"arg0>global example.com/lib.looked: not in the row", ""},
-		"(*Pooled).Work":   {"arg0>recv: cannot confirm", onlyScratch},
-		"(*Pooled).Behind": {"arg0>recv: cannot confirm", onlyScratch},
-		"(*Pooled).Lend":   {"arg0>recv: not in the row", ""},
-		"(*Pooled).Keep":   {"arg0>recv: not in the row", ""},
-		"(*Pooled).Said":   {"arg0>recv: match", ""},
+		"Scratch":            {"arg0>global example.com/lib.scratch: cannot confirm", onlyScratch},
+		"Classed":            {"arg0>global example.com/lib.pools: cannot confirm", onlyScratch},
+		"Share":              {"arg0>global example.com/lib.Shared: not in the row", ""},
+		"Remember":           {"arg0>global example.com/lib.Last: not in the row", ""},
+		"Discard":            {"arg0>global example.com/lib.sink: cannot confirm", onlyUnread},
+		"Publish":            {"arg0>global example.com/lib.Sink: not in the row", ""},
+		"Stash":              {"arg0>global example.com/lib.looked: not in the row", ""},
+		"(*Pooled).Work":     {"arg0>recv: cannot confirm", onlyScratch},
+		"(*Pooled).Behind":   {"arg0>recv: cannot confirm", onlyScratch},
+		"(*Pooled).Lend":     {"arg0>recv: not in the row", ""},
+		"(*Pooled).Keep":     {"arg0>recv: not in the row", ""},
+		"(*Pooled).Said":     {"arg0>recv: match", ""},
+		"(*Embeds).Promoted": {"arg0>recv: not in the row", ""},
 	} {
 		f, ok := got[name]
 		if !ok {

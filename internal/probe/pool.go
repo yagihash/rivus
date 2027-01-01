@@ -55,7 +55,7 @@ func packageVars(prog *gossa.Program) map[string]packageVar {
 
 // inScratchPool says whether the path, below a value of type t, goes into a sync.Pool that is not reachable from outside
 // the package: hidden says that the value itself is not (an unexported variable), and a field on the way that is not
-// exported hides what is below it. A step that cannot be told says no.
+// exported hides what is below it, unless it is embedded: what it holds is promoted. A step that cannot be told says no.
 func inScratchPool(t types.Type, hidden bool, path string) bool {
 	segs := strings.Split(path, "/")[1:]
 	for {
@@ -82,7 +82,7 @@ func inScratchPool(t types.Type, hidden bool, path string) bool {
 			if f == nil {
 				return false
 			}
-			hidden = hidden || !f.Exported()
+			hidden = hidden || !f.Exported() && !f.Embedded()
 			t = f.Type()
 		case interface{ Elem() types.Type }: // a slice, an array, a map, a channel
 			if seg != "[]" {

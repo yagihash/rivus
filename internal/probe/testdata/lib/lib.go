@@ -302,6 +302,18 @@ func (p *Pooled) Said(s string) {
 	p.pool.Put(b)
 }
 
+type innerPools struct{ Open2 sync.Pool }
+
+// Embeds promotes an exported pool.
+type Embeds struct{ innerPools }
+
+// Promoted puts its argument into the promoted pool, which another package can take from.
+func (p *Embeds) Promoted(s string) {
+	b := p.Open2.Get().(*scratchBuf)
+	b.b = append(b.b[:0], s...)
+	p.Open2.Put(b)
+}
+
 var sink, looked string
 
 // Sink is written and nothing reads it.
