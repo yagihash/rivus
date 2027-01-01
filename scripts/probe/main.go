@@ -14,7 +14,9 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -67,6 +69,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	fs.DurationVar(&lim.Package, "package-timeout", 2*time.Minute, "with -bundled or -rows, the time for one package")
 	memory := fs.Uint64("max-memory", 4096, "with -bundled or -rows, the memory of the process of one package in MiB (0: no limit)")
 	matches := fs.Bool("matches", false, "print the flows that agree too")
+	jsonFile := fs.String("json", "", "with -bundled or -rows, write the report of each package to this file as one JSON line")
 	summaries := fs.String("summaries", "", "write one line for the summary of each analysed function to this file")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -81,14 +84,27 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		if err != nil {
 			return err
 		}
+		var lines *json.Encoder
+		if *jsonFile != "" {
+			f, err := os.Create(*jsonFile)
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			lines = json.NewEncoder(f)
+		}
+		var writeErr error
 		last := time.Now()
 		reports, err := probe.Each(ctx, cfg, lim, []string{self, childFlag}, func(r probe.PackageReport) {
 			fmt.Fprintf(os.Stderr, "%s: %s (%d functions, %s)\n", r.Package, r.Outcome, len(r.Symbols), time.Since(last).Round(time.Second))
 			last = time.Now()
 			// written as each package ends, so that a run that is stopped keeps what it found
 			printPackage(out, r, *matches)
+			if lines != nil && writeErr == nil {
+				writeErr = lines.Encode(r)
+			}
 		})
-		if err != nil {
+		if err = cmp.Or(err, writeErr); err != nil {
 			return err
 		}
 		return printTally(out, reports)
