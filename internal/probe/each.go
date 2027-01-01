@@ -35,6 +35,13 @@ const (
 	Failed      Outcome = "failed"
 )
 
+// Unfinished is how a process that did not end with a report ended.
+type Unfinished struct {
+	Outcome Outcome
+	// Err says what went wrong when the outcome is Failed.
+	Err string
+}
+
 // PackageReport is what was found of the rows of one package. Report is nil unless Outcome is Done.
 type PackageReport struct {
 	Package string
@@ -44,6 +51,8 @@ type PackageReport struct {
 	// CutFirst is the limit that stopped the process that read the bodies, when what Report has was compared trusting the
 	// rows of callees alone.
 	CutFirst Outcome `json:",omitempty"`
+	// TrustFailed is set when the comparison trusting rows was tried and did not end: what was cut stays cut.
+	TrustFailed *Unfinished `json:",omitempty"`
 	// Err says what went wrong when the outcome is Failed.
 	Err    string
 	Report *Report

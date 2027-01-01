@@ -20,6 +20,9 @@ func TestStripRowedTakesOutOnlyWhatARowStandsFor(t *testing.T) {
 		{ID: "q.Kept", Symbol: "q.Kept"},
 		{ID: "(q.T).M", Symbol: "(q.T).M"},
 		{ID: "(q.T).String", Symbol: "(q.T).String"},
+		// the wrappers of a method value and a method expression have the symbol of the method
+		{ID: "(q.T).Rowed$bound", Symbol: "q.Rowed"},
+		{ID: "(q.T).Rowed$thunk", Symbol: "q.Rowed"},
 	}}
 	rules := &model.Rules{Propagators: map[string][]model.Propagator{}}
 	for _, s := range []string{"p.F$1", "q.Rowed", "q.Kept", "(q.T).M", "(q.T).String"} {
@@ -33,7 +36,7 @@ func TestStripRowedTakesOutOnlyWhatARowStandsFor(t *testing.T) {
 	}
 	var left []ir.FuncID
 	ir.Walk(src, func(_ ir.Ref, f *ir.Func) { left = append(left, f.ID) })
-	if want := []ir.FuncID{"p.F", "p.F$1", "q.Rowless", "q.Kept", "(q.T).M", "(q.T).String"}; !slices.Equal(left, want) {
+	if want := []ir.FuncID{"p.F", "p.F$1", "q.Rowless", "q.Kept", "(q.T).M", "(q.T).String", "(q.T).Rowed$bound", "(q.T).Rowed$thunk"}; !slices.Equal(left, want) {
 		t.Errorf("left %v, want %v", left, want)
 	}
 }

@@ -33,18 +33,12 @@ type TrustedRow struct {
 	Trusting bool `json:",omitempty"`
 }
 
-// rowName is the name that a row gives a function.
-func rowName(symbol, id string) string {
-	if symbol != "" {
-		return symbol
-	}
-	return model.ClosureName(id)
-}
-
 // stripRowed takes out of the program the functions outside the packages of the targets that a row stands for, so that
 // their bodies are not read: a call of one is a call of a function without a body, as of a declared package in analyze.
 // The rest of what is outside is read as before. One stays where a call can reach it without its row: an implementation
-// of a method of an interface, and a method that fmt or the like calls. It returns the names of those taken out.
+// of a method of an interface, and a method that fmt or the like calls. The wrapper of a method value or a method
+// expression stays too: it is not the body, and its call of the method is where the row applies. It returns the names of
+// those taken out.
 func stripRowed(src ir.Source, rules *model.Rules, targets []target) map[ir.FuncID]string {
 	probed := map[string]bool{}
 	for _, t := range targets {
@@ -72,9 +66,9 @@ func stripRowed(src ir.Source, rules *model.Rules, targets []target) map[ir.Func
 	stripped := map[ir.FuncID]string{}
 	var drop []ir.Ref
 	ir.Walk(src, func(ref ir.Ref, f *ir.Func) {
-		name := rowName(f.Symbol, string(f.ID))
+		name := model.FuncRowName(string(f.ID), f.Symbol)
 		// a row that `read_anyway` keeps is read besides its body (taint.state.readsBody)
-		if probed[model.UnitOf(name)] || read[f.ID] || !rules.HasModel(name) || rules.KeepsBody(name) {
+		if probed[model.UnitOf(name)] || read[f.ID] || ir.IsMethodWrapper(f.ID) || !rules.HasModel(name) || rules.KeepsBody(name) {
 			return
 		}
 		stripped[f.ID] = name
@@ -214,8 +208,9 @@ func probePackage(ctx context.Context, cfg Config, lim Limits, command []string)
 		return r
 	}
 	j.TrustRows, j.Config.Rows = true, cut
-	outcome, second, _ := child(ctx, j, command)
+	outcome, second, failure := child(ctx, j, command)
 	if outcome != Done {
+		r.TrustFailed = &Unfinished{Outcome: outcome, Err: failure}
 		return r
 	}
 	if r.Report == nil {

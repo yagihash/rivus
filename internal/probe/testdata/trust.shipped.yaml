@@ -12,5 +12,9 @@ entries:
     moves: none
   - function: example.com/trust/keys.Second
     moves: none
+  - function: (example.com/trust/keys.Box).Get
+    moves: [{from: recv, to: result}]
+  - function: (*example.com/trust/keys.Box).Put
+    moves: [{from: arg0, to: recv}]
   - function: (example.com/trust/keys.Name).String
     moves: [{from: recv, to: result}]

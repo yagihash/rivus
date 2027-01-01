@@ -97,6 +97,16 @@ func (r *Rules) Replacing(name string) []*ReplacingRow {
 	return out
 }
 
+// FuncRowName is the name a row is matched to a function by: its symbol, or for a closure its ID. It can differ from the
+// name the function is listed by: the symbol of a Rust method of a generic impl has no type parameters, that of a Dart
+// setter no `=`, and the closure of a method of a generic Go type keeps the type arguments of its receiver.
+func FuncRowName(id, symbol string) string {
+	if symbol != "" {
+		return symbol
+	}
+	return ClosureName(id)
+}
+
 // ClosureName is the name a rule gives the function of the ID when it has no symbol (a closure): the ID without the type
 // arguments of an instance of a generic function of Go (F$1[string] is F$1).
 func ClosureName(id string) string {

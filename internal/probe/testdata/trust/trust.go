@@ -33,6 +33,24 @@ func Pick(s string, second bool) string {
 	return f(s)
 }
 
+// Bound calls a method value.
+func Bound(b keys.Box) string {
+	f := b.Get
+	return f()
+}
+
+// Thunk calls a method expression.
+func Thunk(b keys.Box) string {
+	f := keys.Box.Get
+	return f(b)
+}
+
+// BoundPut gives s to a method value.
+func BoundPut(b *keys.Box, s string) {
+	f := b.Put
+	f(s)
+}
+
 // Show shows n.
 func Show(n keys.Name) {
 	_ = n.String()

@@ -9,5 +9,11 @@ entries:
     moves: none
   - function: example.com/trust.Pick
     moves: none
+  - function: example.com/trust.Bound
+    moves: [{from: arg0, to: result}]
+  - function: example.com/trust.Thunk
+    moves: [{from: arg0, to: result}]
+  - function: example.com/trust.BoundPut
+    moves: [{from: arg1, to: arg0}]
   - function: example.com/trust.Show
     moves: none

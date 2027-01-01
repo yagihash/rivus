@@ -42,6 +42,15 @@ func First(s string) string { return s }
 // Second is First under another name.
 func Second(s string) string { return s }
 
+// Box holds text.
+type Box struct{ s string }
+
+// Get returns what the box holds.
+func (b Box) Get() string { return b.s }
+
+// Put keeps s in the box.
+func (b *Box) Put(s string) { b.s = s }
+
 // Name is text that fmt asks for its String.
 type Name string
 

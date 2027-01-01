@@ -30,6 +30,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"github.com/yagihash/rivus/internal/probe"
 )
@@ -184,6 +185,16 @@ func printFuncs(out io.Writer, funcs []probe.FuncReport, matches bool, counts ma
 	}
 }
 
+// printable is the text of a process with no control character but newline and tab, as it goes to a terminal.
+func printable(s string) string {
+	return strings.Map(func(c rune) rune {
+		if c != '\n' && c != '\t' && unicode.IsControl(c) {
+			return -1
+		}
+		return c
+	}, s)
+}
+
 // trustedRows lists the rows that were trusted, each with what its own comparison found.
 func trustedRows(rows []probe.TrustedRow) string {
 	var out []string
@@ -211,9 +222,16 @@ func printPackage(out io.Writer, r probe.PackageReport, matches bool) {
 			fmt.Fprintf(out, "%s: no body (any built-in row of it stays in the analysis)\n", s)
 		}
 	case probe.Failed:
-		fmt.Fprintf(out, "%s: failed, %d functions: %s\n", r.Package, len(r.Symbols), r.Err)
+		fmt.Fprintf(out, "%s: failed, %d functions: %s\n", r.Package, len(r.Symbols), printable(r.Err))
 	default:
 		fmt.Fprintf(out, "%s: cut by the %s, %d functions\n", r.Package, r.Outcome, len(r.Symbols))
+	}
+	switch f := r.TrustFailed; {
+	case f == nil:
+	case f.Outcome == probe.Failed:
+		fmt.Fprintf(out, "%s: the comparison trusting rows failed: %s\n", r.Package, printable(f.Err))
+	default:
+		fmt.Fprintf(out, "%s: the comparison trusting rows was cut by the %s\n", r.Package, f.Outcome)
 	}
 }
 

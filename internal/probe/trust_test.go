@@ -3,8 +3,10 @@ package probe
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -14,9 +16,11 @@ import (
 
 // In a child, cutEnv names a function: the comparison that reads the bodies is stopped where its batch holds it, as a
 // limit of memory stops it. dieEnv ends the process of that comparison instead.
+// failEnv ends the process of the comparison trusting rows with an error.
 const (
-	cutEnv = "PROBE_TEST_CUT"
-	dieEnv = "PROBE_TEST_DIE"
+	cutEnv  = "PROBE_TEST_CUT"
+	dieEnv  = "PROBE_TEST_DIE"
+	failEnv = "PROBE_TEST_FAIL"
 )
 
 func testChild(ctx context.Context, arg string) error {
@@ -26,6 +30,9 @@ func testChild(ctx context.Context, arg string) error {
 	}
 	if !j.TrustRows && os.Getenv(dieEnv) == j.Config.Unrowed {
 		os.Exit(memoryExit)
+	}
+	if j.TrustRows && os.Getenv(failEnv) != "" {
+		return errors.New("the second comparison broke")
 	}
 	if cut := os.Getenv(cutEnv); cut != "" && !j.TrustRows {
 		j.Config.tune = func(o *taint.Options, part *sg.Program) {
@@ -107,6 +114,19 @@ func equalRows(a, b []TrustedRow) bool {
 	})
 }
 
+// A second process that does not end leaves what was cut as it was, and the report says why.
+func TestAFailureOfTheSecondComparisonIsReported(t *testing.T) {
+	t.Setenv(cutEnv, trustPkg+".Set")
+	t.Setenv(failEnv, "1")
+	got, r := probeTrust(t)
+	if f := got[trustPkg+".Set"]; !f.Cut || f.Trusted != nil {
+		t.Errorf("Set: %+v", f)
+	}
+	if f := r.TrustFailed; f == nil || f.Outcome != Failed || !strings.Contains(f.Err, "the second comparison broke") {
+		t.Errorf("%+v", f)
+	}
+}
+
 // A body that a call can reach without its row stays, and a function value that a row stands for is trusted like a
 // call by name.
 func TestWhichBodiesAreLeftOutWhenTrustingRows(t *testing.T) {
@@ -124,6 +144,10 @@ func TestWhichBodiesAreLeftOutWhenTrustingRows(t *testing.T) {
 		"Show": {flow: "arg0>sink:path_traversal: not in the row"},
 		// functions called as a value
 		"Pick": {flow: "arg0>: match", rows: []string{"example.com/trust/keys.First", "example.com/trust/keys.Second"}},
+		// a method value and a method expression are called through wrappers, which keep the receiver for the row
+		"Bound":    {flow: "arg0>result0: match", rows: []string{"(example.com/trust/keys.Box).Get"}},
+		"Thunk":    {flow: "arg0>result0: match", rows: []string{"(example.com/trust/keys.Box).Get"}},
+		"BoundPut": {flow: "arg1>arg0: match", rows: []string{"(*example.com/trust/keys.Box).Put"}},
 	} {
 		f := got[trustPkg+"."+name]
 		if f.Trusted == nil {

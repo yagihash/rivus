@@ -52,3 +52,17 @@ func TestPrintSaysWhatWasTrusted(t *testing.T) {
 		}
 	}
 }
+
+// A comparison trusting rows that did not end is said, and what a process wrote has no control characters left.
+func TestPrintSaysThatTheSecondComparisonDidNotEnd(t *testing.T) {
+	for want, f := range map[string]probe.Unfinished{
+		"p: the comparison trusting rows failed: boom[31m\n":          {Outcome: probe.Failed, Err: "boom\x1b[31m"},
+		"p: the comparison trusting rows was cut by the time limit\n": {Outcome: probe.OutOfTime},
+	} {
+		var b strings.Builder
+		printPackage(&b, probe.PackageReport{Package: "p", Outcome: probe.OutOfMemory, TrustFailed: &f}, false)
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("no %q in:\n%s", want, b.String())
+		}
+	}
+}
