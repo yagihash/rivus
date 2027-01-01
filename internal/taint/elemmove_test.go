@@ -12,19 +12,22 @@ import (
 )
 
 // A flow with same_shape from the elements of an argument to the elements of a result keeps the fields of an element apart, and
-// takes what the argument holds outside its element cells for any element, whole.
+// takes what the argument holds outside its element cells for any element, whole. So it does with what an element that is a Future of
+// the program holds in its fields.
 func TestSameShapeOfElements(t *testing.T) {
 	const pkg = "package:p/a.dart#"
 	for _, c := range []struct {
 		name  string
 		lazy  bool   // the object is on the argument itself, not in an element of it
 		read  string // the field read of the element taken out
+		held  bool   // the element is a Future of the program that holds the object in a field
 		found bool
 	}{
-		{"element", false, "a", true},
-		{"other field of the element", false, "b", false},
-		{"outside the elements", true, "a", true},
-		{"other field outside the elements", true, "b", true},
+		{"element", false, "a", false, true},
+		{"other field of the element", false, "b", false, false},
+		{"outside the elements", true, "a", false, true},
+		{"other field outside the elements", true, "b", false, true},
+		{"held by a Future of the program", false, "a", true, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := &dartShape{}
@@ -44,6 +47,15 @@ func TestSameShapeOfElements(t *testing.T) {
 			field := local("dart:core#String", ir.ClassString)
 			// a lazy source holds the object on itself, not in an element
 			into := ir.Instr{Op: ir.OpIndexStore, Args: []ir.LocalID{list, zero, put}}
+			var wrap []ir.Instr
+			if c.held {
+				w := local(pkg+"W", ir.ClassPointer)
+				wrap = []ir.Instr{
+					{Op: ir.OpAlloc, Dsts: []ir.LocalID{w}, Type: pkg + "W", Class: ir.ClassPointer},
+					{Op: ir.OpFieldStore, Args: []ir.LocalID{w, put}, Field: "inner"},
+				}
+				into.Args[2] = w
+			}
 			if c.lazy {
 				into = ir.Instr{Op: ir.OpStore, Args: []ir.LocalID{list, put}}
 			}
@@ -53,8 +65,8 @@ func TestSameShapeOfElements(t *testing.T) {
 				{Op: ir.OpConst, Dsts: []ir.LocalID{zero}, Const: &ir.Const{Kind: "int", Value: "0"}},
 				{Op: ir.OpAlloc, Dsts: []ir.LocalID{put}, Type: pkg + "P", Class: ir.ClassPointer},
 				{Op: ir.OpFieldStore, Args: []ir.LocalID{put, v}, Field: "a"},
-				into,
 			}
+			head = append(append(head, wrap...), into)
 			s.blocks = []ir.Block{{ID: 0, Term: ir.Term{Kind: ir.TermReturn}, Instrs: append(head,
 				call([]ir.LocalID{moved}, "move", list),
 				ir.Instr{Op: ir.OpIndexLoad, Dsts: []ir.LocalID{got}, Args: []ir.LocalID{moved, zero}},
@@ -63,7 +75,9 @@ func TestSameShapeOfElements(t *testing.T) {
 			)}}
 			main := s.fn(pkg + "main")
 			main.Entry = true
-			prog := &ir.Program{Funcs: []*ir.Func{main}}
+			prog := &ir.Program{Funcs: []*ir.Func{main}, Types: []ir.TypeInfo{
+				{ID: pkg + "W", Supers: []ir.TypeID{"dart:async#Future"}, Fields: []ir.FieldInfo{{Name: "inner"}}},
+			}}
 			if err := prog.Validate(); err != nil {
 				t.Fatal(err)
 			}

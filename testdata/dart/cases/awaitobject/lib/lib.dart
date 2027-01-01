@@ -193,6 +193,73 @@ Future<void> waitCustomF() async {
   sink(l[0].a);
 }
 
+// A class of the project that is a Future itself, and holds what it gives in a field: the future it stands for, the value
+// itself, or a field of its superclass.
+class Delegating<T> implements Future<T> {
+  Delegating(this.inner);
+  final Future<T> inner;
+  @override
+  dynamic noSuchMethod(Invocation i) => null;
+  @override
+  Future<R> then<R>(FutureOr<R> Function(T) f, {Function? onError}) => inner.then(f, onError: onError);
+}
+
+class Ready<T> implements Future<T> {
+  Ready(this._value);
+  final T _value;
+  @override
+  dynamic noSuchMethod(Invocation i) => null;
+  @override
+  Future<R> then<R>(FutureOr<R> Function(T) f, {Function? onError}) => Future.value(f(_value));
+}
+
+class Holding<T> {
+  Holding(this.held);
+  final Future<T> held;
+}
+
+class Inheriting<T> extends Holding<T> implements Future<T> {
+  Inheriting(super.held);
+  @override
+  dynamic noSuchMethod(Invocation i) => null;
+  @override
+  Future<R> then<R>(FutureOr<R> Function(T) f, {Function? onError}) => held.then(f, onError: onError);
+}
+
+Future<List<P>> waitAll(Iterable<Future<P>> futures) => Future.wait(futures);
+
+Future<P> within(Future<P> f) => f.timeout(const Duration(seconds: 1));
+
+Future<void> waitDelegatingF() async {
+  final l = await Future.wait([Delegating(makeAsync(source()))]);
+  sink(l[0].a);
+}
+
+Future<void> waitReadyF() async {
+  final l = await Future.wait([Ready(P(source(), 'k'))]);
+  sink(l[0].a);
+}
+
+Future<void> waitInheritingF() async {
+  final l = await Future.wait([Inheriting(makeAsync(source()))]);
+  sink(l[0].a);
+}
+
+Future<void> waitDelegatingThroughF() async {
+  final l = await waitAll([Delegating(makeAsync(source()))]);
+  sink(l[0].a);
+}
+
+Future<void> waitCustomThroughF() async {
+  final l = await waitAll(Makers(source()));
+  sink(l[0].a);
+}
+
+Future<void> timeoutDelegatingThroughF() async {
+  final q = await within(Delegating(makeAsync(source())));
+  sink(q.a);
+}
+
 Future<void> waitLitF() async {
   final l = await Future.wait([makeAsync(source())]);
   sink(l[0].a);

@@ -13,8 +13,8 @@ func TestDartAwaitObject(t *testing.T) {
 	fx := dartFixture(t, "awaitobject")
 	src := fx.read(t, "lib.dart")
 	cases := regexp.MustCompile(`(?m)^Future<void> (\w+[FC])\(`).FindAllStringSubmatch(src, -1)
-	if len(cases) != 45 {
-		t.Fatalf("%d cases read from the fixture, want 45", len(cases))
+	if len(cases) != 51 {
+		t.Fatalf("%d cases read from the fixture, want 51", len(cases))
 	}
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
 		seen := sinkFuncs(fx.analyze(t, flags))
