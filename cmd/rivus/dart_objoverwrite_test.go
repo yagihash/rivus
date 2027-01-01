@@ -2,6 +2,7 @@ package main
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -13,12 +14,17 @@ func TestDartObjectOverwrite(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "objoverwrite")
 	src := fx.read(t, "objoverwrite.dart")
-	cases := regexp.MustCompile(`(?m)^void (\w+[NC])\(`).FindAllStringSubmatch(src, -1)
+	cases := regexp.MustCompile(`(?m)^(?:  )?(?:void|Future<void>|Stream<int>|Iterable<int>) (\w+[NC])\(`).FindAllStringSubmatch(src, -1)
 	if len(cases) < 8 {
 		t.Fatalf("only %d cases read from the fixture", len(cases))
 	}
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
 		seen := sinkFuncs(fx.analyze(t, flags))
+		for f := range seen {
+			if _, method, ok := strings.Cut(f, "."); ok {
+				seen[method] = true // a case that is a method: its sink is in it
+			}
+		}
 		for _, m := range cases {
 			name := m[1]
 			switch {

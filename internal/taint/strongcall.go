@@ -214,11 +214,27 @@ func (s *state) goesOnAfter(u *sg.Instr) bool {
 		return false
 	}
 	f := s.strongCallee(u)
-	return f != nil && accessesAfterSuspend(f)
+	return f != nil && runsAfterSuspend(f, isLoad, isStore)
 }
 
-// accessesAfterSuspend reports whether a load or a store of fn can run after fn has suspended.
-func accessesAfterSuspend(fn *sg.Func) bool {
+// readsLate reports whether the instruction is a call of a function that may load after it has suspended: what other calls
+// still at work write in the meantime is then read, whether the call is awaited or not.
+func (s *state) readsLate(r *sg.Instr) bool {
+	if r.Op != ir.OpCall {
+		return false
+	}
+	f := s.strongCallee(r)
+	return f != nil && runsAfterSuspend(f, isLoad)
+}
+
+func isLoad(op ir.Op) bool { return op == ir.OpLoad || op == ir.OpFieldLoad || op == ir.OpIndexLoad }
+
+func isStore(op ir.Op) bool {
+	return op == ir.OpStore || op == ir.OpFieldStore || op == ir.OpIndexStore
+}
+
+// runsAfterSuspend reports whether an instruction of one of the kinds can run after fn has suspended.
+func runsAfterSuspend(fn *sg.Func, kinds ...func(ir.Op) bool) bool {
 	var work []*sg.Block
 	for _, b := range fn.Blocks {
 		if b.Suspends {
@@ -234,8 +250,7 @@ func accessesAfterSuspend(fn *sg.Func) bool {
 		}
 		seen[b] = true
 		for _, in := range b.Instrs {
-			switch in.Op {
-			case ir.OpLoad, ir.OpStore, ir.OpFieldLoad, ir.OpFieldStore, ir.OpIndexLoad, ir.OpIndexStore:
+			if slices.ContainsFunc(kinds, func(is func(ir.Op) bool) bool { return is(in.Op) }) {
 				return true
 			}
 		}
