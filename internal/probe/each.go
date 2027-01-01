@@ -1,0 +1,170 @@
+package probe
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"slices"
+	"time"
+)
+
+// Limits bound the analysis of one package.
+type Limits struct {
+	// Package is the time for one package: its loading and its analysis. Zero: none.
+	Package time.Duration
+	// Memory is the memory in bytes that the process of one package may hold. Zero: none.
+	Memory uint64
+}
+
+// memoryExit is the exit code of a child that reached Limits.Memory.
+const memoryExit = 9
+
+// Outcome is how the analysis of a package ended.
+type Outcome string
+
+// The outcomes.
+const (
+	Done        Outcome = "done"
+	OutOfTime   Outcome = "time limit"
+	OutOfMemory Outcome = "memory limit"
+	Failed      Outcome = "failed"
+)
+
+// PackageReport is what was found of the rows of one package. Report is nil unless Outcome is Done.
+type PackageReport struct {
+	Package string
+	// Symbols are the functions that the rows name in it.
+	Symbols []string
+	Outcome Outcome
+	// Err says what went wrong when the outcome is Failed.
+	Err    string
+	Report *Report
+}
+
+// job is what a child is given.
+type job struct {
+	Config Config
+	Memory uint64
+}
+
+// Each probes the functions that the rows of cfg.Bundled and cfg.RuleFiles name, package by package, each in a process
+// of its own: command starts the program that calls Child with the argument it is given. A package that does not end
+// within the limits is reported as such and the others go on. done, when not nil, is told of each package as it ends.
+func Each(ctx context.Context, cfg Config, lim Limits, command []string, done func(PackageReport)) ([]PackageReport, error) {
+	sets, err := bundledSets(cfg.Bundled)
+	if err != nil {
+		return nil, err
+	}
+	if len(cfg.RuleFiles) > 0 {
+		user, err := userSets(cfg.RuleFiles)
+		if err != nil {
+			return nil, err
+		}
+		sets = append(sets, user...)
+	}
+	symbols := rowSymbols(sets)
+	pkgs := cfg.Packages
+	if len(pkgs) == 0 {
+		for p := range symbols {
+			pkgs = append(pkgs, p)
+		}
+	}
+	slices.Sort(pkgs)
+	var out []PackageReport
+	for _, p := range pkgs {
+		if len(symbols[p]) == 0 {
+			return nil, fmt.Errorf("probe: no row names a function of %q", p)
+		}
+		one := cfg
+		one.Packages, one.Unrowed, one.Rows = nil, p, symbols[p]
+		r := PackageReport{Package: p, Symbols: symbols[p]}
+		if p == "" {
+			// a built-in of the language (`(error).Error`) is of no package and has no body
+			r.Outcome, r.Report = Done, &Report{NoBody: symbols[p]}
+		} else {
+			r.Outcome, r.Report, r.Err = child(ctx, job{one, lim.Memory}, lim.Package, command)
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+		if done != nil {
+			done(r)
+		}
+	}
+	return out, nil
+}
+
+func child(ctx context.Context, j job, timeout time.Duration, command []string) (Outcome, *Report, string) {
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	arg, err := json.Marshal(j)
+	if err != nil {
+		return Failed, nil, err.Error()
+	}
+	cmd := exec.CommandContext(ctx, command[0], append(slices.Clone(command[1:]), string(arg))...)
+	// the programs that a killed child ran may hold its pipes
+	cmd.WaitDelay = time.Second
+	var stderr tail
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	var exit *exec.ExitError
+	switch {
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return OutOfTime, nil, ""
+	case errors.As(err, &exit) && exit.ExitCode() == memoryExit:
+		return OutOfMemory, nil, ""
+	case err != nil:
+		return Failed, nil, fmt.Sprintf("%v: %s", err, stderr.buf)
+	}
+	r := &Report{}
+	if err := json.Unmarshal(out, r); err != nil {
+		return Failed, nil, "unreadable report of the child: " + err.Error()
+	}
+	return Done, r, ""
+}
+
+// tail keeps the end of what a child writes to its standard error.
+type tail struct{ buf []byte }
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.buf = append(t.buf, p...)
+	if n := len(t.buf) - 2000; n > 0 {
+		t.buf = t.buf[n:]
+	}
+	return len(p), nil
+}
+
+// Child is the process of one package of Each: it probes what arg says and writes the report to standard output. It ends
+// the process when the memory limit is reached.
+func Child(ctx context.Context, arg string) error {
+	var j job
+	if err := json.Unmarshal([]byte(arg), &j); err != nil {
+		return fmt.Errorf("probe: unreadable job: %w", err)
+	}
+	if j.Memory > 0 {
+		go func() {
+			var m runtime.MemStats
+			for {
+				runtime.ReadMemStats(&m)
+				if m.Sys-m.HeapReleased > j.Memory {
+					os.Exit(memoryExit)
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+		}()
+	}
+	r, err := Run(ctx, j.Config)
+	if err != nil {
+		return err
+	}
+	r.Summaries = nil
+	return json.NewEncoder(os.Stdout).Encode(r)
+}

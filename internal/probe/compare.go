@@ -18,6 +18,9 @@ const (
 	NotInBody Verdict = "not in the body"
 	// CannotConfirm: the analysis cannot tell, which is neither agreement nor disagreement.
 	CannotConfirm Verdict = "cannot confirm"
+	// NumberArg: the flow is from a number or a bool, which is not followed without -numeric-taint, and no row of the
+	// function has numeric_moves to hold it against: it is not compared.
+	NumberArg Verdict = "number argument"
 )
 
 // Entry is one flow of a function and its verdict. From is "recv" or "argN"; To is "resultN", "recv", "argN",
@@ -38,12 +41,18 @@ type Entry struct {
 type FuncReport struct {
 	Symbol string
 	// Why is set when nothing about the function can be told.
-	Why     string
+	Why string
+	// Cut says that Why is that the analysis was cut short (time, size), so that a longer one might tell.
+	Cut bool
+	// NoRow says that no row names the function: its flows are counted apart from those that a row leaves out.
+	NoRow   bool
 	Entries []Entry
 }
 
 func compare(t target, r row, b body) FuncReport {
-	rep := FuncReport{Symbol: t.symbol, Why: b.why}
+	rep := FuncReport{Symbol: t.symbol, Why: b.why, Cut: b.cut, NoRow: !r.any}
+	// a number is compared where it is followed: with -numeric-taint, or by rows that say what numbers do
+	skipped := func(from string) bool { return b.numbers[from] && !r.numbersCompared }
 	// the flows of the body are held against the rows where a row says where data goes, and where there is no row
 	compareFlows := r.flows || !r.any
 	all := map[flow]bool{}
@@ -60,25 +69,35 @@ func compare(t target, r row, b body) FuncReport {
 		if !compareFlows && !f.isSink() && r.says[f] == 0 {
 			continue
 		}
+		said := r.says[f]
+		if b.numbers[f.from] {
+			said = max(said, r.numberSays[f])
+		}
 		var v Verdict
 		switch {
-		case b.why != "" || b.unread[f.from] || b.doubted[f] && !b.flows[f]:
+		case b.why != "":
 			v = CannotConfirm
-		case b.flows[f] && r.says[f] != 0:
+		case skipped(f.from):
+			v = NumberArg
+		case b.flows[f] && said != 0:
 			v = Match
 		case b.flows[f]:
 			v = NotInRow
+		case b.doubted[f] || b.unread[f.from]:
+			v = CannotConfirm
 		default:
 			v = NotInBody
 		}
 		named[f.from] = true
 		numeric := v == NotInRow && b.numeric[f] || v == NotInBody && r.numeric[f]
-		fields := (v == Match || v == NotInBody) && r.says[f] == ofAField
+		fields := (v == Match || v == NotInBody) && said == ofAField
 		rep.Entries = append(rep.Entries, Entry{From: f.from, To: f.to, Verdict: v, Numeric: numeric, FieldsOnly: fields})
 	}
 	for _, from := range t.froms() {
 		switch {
 		case named[from]:
+		case b.why == "" && skipped(from):
+			rep.Entries = append(rep.Entries, Entry{From: from, Verdict: NumberArg})
 		case b.why != "" || b.unread[from]:
 			rep.Entries = append(rep.Entries, Entry{From: from, Verdict: CannotConfirm})
 		case compareFlows:

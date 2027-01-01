@@ -1,6 +1,11 @@
 // Command probe analyses chosen functions of a library, with what they call, and says where their bodies and the rows of
 // a model agree (internal/probe). It is a tool for whoever writes rows and no part of rivus.
 //
+// With -bundled (or -rows with -rules) it compares every function that those rows name, package by package, each in a
+// process of its own with a limit of time and memory, and counts what it found:
+//
+//	go run ./scripts/probe -dir ../project -bundled std
+//
 // The packages of -pkg have to be among what -load reaches, in the module of -dir: run it in a project that imports the
 // library. A package that -load itself names is analysed as the project's own code, which follows calls deeper than in a
 // dependency.
@@ -39,8 +44,15 @@ func main() {
 	}
 }
 
+// childFlag is the first argument of the process of one package (probe.Each); the job follows it.
+const childFlag = "-child"
+
 func run(ctx context.Context, args []string, out io.Writer) error {
+	if len(args) == 2 && args[0] == childFlag {
+		return probe.Child(ctx, args[1])
+	}
 	var cfg probe.Config
+	var lim probe.Limits
 	fs := flag.NewFlagSet("probe", flag.ContinueOnError)
 	fs.StringVar(&cfg.Dir, "dir", ".", "the directory of the module to load in")
 	fs.Var((*list)(&cfg.Load), "load", "a pattern of the packages to load (repeatable; default ./...)")
@@ -49,13 +61,40 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	fs.Var((*list)(&cfg.RuleFiles), "rules", "a rule file whose rows are compared, beside the built-in ones (repeatable)")
 	fs.BoolVar(&cfg.Whole, "whole", false, "analyse what the loaded packages reach too, not only what the probed functions reach")
 	fs.BoolVar(&cfg.Numeric, "numeric", false, "analyse as rivus analyze -numeric-taint does and compare the numeric_flows of the rows too")
+	fs.Var((*list)(&cfg.Bundled), "bundled", `compare the rows of a shipped model file, or of "std" or "packs" (repeatable; package by package)`)
+	rows := fs.Bool("rows", false, "compare the functions that the rows of -rules name, package by package")
+	fs.DurationVar(&cfg.FuncTimeout, "func-timeout", time.Minute, "the time for one function")
+	fs.DurationVar(&lim.Package, "package-timeout", 2*time.Minute, "with -bundled or -rows, the time for one package")
+	memory := fs.Uint64("max-memory", 4096, "with -bundled or -rows, the memory of the process of one package in MiB (0: no limit)")
 	matches := fs.Bool("matches", false, "print the flows that agree too")
 	summaries := fs.String("summaries", "", "write one line for the summary of each analysed function to this file")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if len(cfg.Bundled) > 0 || *rows {
+		// a package is loaded with what it imports, and its rows say the targets
+		if len(cfg.Load) > 0 || len(cfg.Funcs) > 0 || cfg.Whole || *summaries != "" {
+			return fmt.Errorf("-load, -func, -whole and -summaries do not go with -bundled or -rows")
+		}
+		lim.Memory = *memory << 20
+		self, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		last := time.Now()
+		reports, err := probe.Each(ctx, cfg, lim, []string{self, childFlag}, func(r probe.PackageReport) {
+			fmt.Fprintf(os.Stderr, "%s: %s (%d functions, %s)\n", r.Package, r.Outcome, len(r.Symbols), time.Since(last).Round(time.Second))
+			last = time.Now()
+			// written as each package ends, so that a run that is stopped keeps what it found
+			printPackage(out, r, *matches)
+		})
+		if err != nil {
+			return err
+		}
+		return printTally(out, reports)
+	}
 	if len(cfg.Packages)+len(cfg.Funcs) == 0 {
-		return fmt.Errorf("nothing to probe: give -pkg or -func")
+		return fmt.Errorf("nothing to probe: give -pkg, -func, -bundled or -rows")
 	}
 	r, err := probe.Run(ctx, cfg)
 	if err != nil {
@@ -73,9 +112,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	return print(out, r, *matches)
 }
 
-func print(out io.Writer, r *probe.Report, matches bool) error {
-	counts := map[probe.Verdict]int{}
-	for _, f := range r.Funcs {
+func printFuncs(out io.Writer, funcs []probe.FuncReport, matches bool, counts map[probe.Verdict]int) {
+	for _, f := range funcs {
 		why := ""
 		if f.Why != "" {
 			why = " (" + f.Why + ")"
@@ -90,14 +128,48 @@ func print(out io.Writer, r *probe.Report, matches bool) error {
 				if e.FieldsOnly {
 					mark += " (the rows say a field only)"
 				}
+				if f.NoRow {
+					mark += " (no row)"
+				}
 				fmt.Fprintf(out, "%s: %s -> %s: %s%s%s\n", f.Symbol, e.From, orNothing(e.To), e.Verdict, mark, why)
 			}
 		}
 	}
+}
+
+func printPackage(out io.Writer, r probe.PackageReport, matches bool) {
+	switch r.Outcome {
+	case probe.Done:
+		printFuncs(out, r.Report.Funcs, matches, map[probe.Verdict]int{})
+		for _, s := range r.Report.NoBody {
+			fmt.Fprintf(out, "%s: no body\n", s)
+		}
+	case probe.Failed:
+		fmt.Fprintf(out, "%s: failed, %d functions: %s\n", r.Package, len(r.Symbols), r.Err)
+	default:
+		fmt.Fprintf(out, "%s: cut by the %s, %d functions\n", r.Package, r.Outcome, len(r.Symbols))
+	}
+}
+
+func printTally(out io.Writer, reports []probe.PackageReport) error {
+	t := probe.TallyOf(reports)
+	fmt.Fprintln(out, "flows:")
+	for _, v := range []probe.Verdict{probe.Match, probe.NotInRow, probe.NotInBody, probe.CannotConfirm, probe.NumberArg} {
+		fmt.Fprintf(out, "  %s: %d\n", v, t.Flows[v])
+	}
+	_, err := fmt.Fprintf(out, "functions: cut in a package: %d by time, %d by memory; cut in the analysis: %d; "+
+		"no body: %d; failed: %d; exported with no row: %d\npackages: %d\n",
+		t.Cut[probe.OutOfTime], t.Cut[probe.OutOfMemory], t.Cut[probe.Done], t.NoBody, t.Failed, t.NoRow, len(reports))
+	return err
+}
+
+func print(out io.Writer, r *probe.Report, matches bool) error {
+	counts := map[probe.Verdict]int{}
+	printFuncs(out, r.Funcs, matches, counts)
 	for _, s := range r.Missing {
 		fmt.Fprintf(out, "%s: no row\n", s)
 	}
-	for _, v := range []probe.Verdict{probe.Match, probe.NotInRow, probe.NotInBody, probe.CannotConfirm} {
+	for _, v := range []probe.Verdict{probe.Match, probe.NotInRow, probe.NotInBody, probe.CannotConfirm, probe.NumberArg} {
 		fmt.Fprintf(out, "%s: %d\n", v, counts[v])
 	}
 	s := r.Stats

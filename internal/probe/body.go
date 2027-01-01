@@ -8,8 +8,12 @@ import (
 
 // body is what the analysis found of the body of a target.
 type body struct {
-	// why is set when nothing about the function can be told, and says why.
-	why   string
+	// why is set when nothing about the function can be told, and says why; cut says that it is because the analysis
+	// was cut short.
+	why string
+	cut bool
+	// flows are those found by a way that rests on no guess: they are facts of the body whatever else of the
+	// position cannot be told.
 	flows map[flow]bool
 	// doubted are the flows that were found by a way that does not tell them for certain.
 	doubted map[flow]bool
@@ -20,6 +24,15 @@ type body struct {
 	numbers map[string]bool
 	// numeric are the flows that only -numeric-taint makes (Config.Numeric).
 	numeric map[flow]bool
+}
+
+// found records a flow, by a way that is certain or one that doubt is on.
+func (b body) found(f flow, doubt bool) {
+	if doubt {
+		b.doubted[f] = true
+	} else {
+		b.flows[f] = true
+	}
 }
 
 // beyond are the flows of b that only -numeric-taint makes: those that plain, the same body analysed without it, has not
@@ -59,7 +72,7 @@ func (b *bodies) of(t target) body {
 		}
 	}
 	if cut := b.incomplete(fn); cut != "" {
-		out.why = "the analysis of " + cut + " was cut short or made coarse"
+		out.why, out.cut = "the analysis of "+cut+" was cut short or made coarse", true
 	}
 	unread := sum.Unread()
 	for _, o := range sum.Outputs {
@@ -85,7 +98,7 @@ func (b *bodies) of(t target) body {
 				unread = append(unread, int(e.E.Param))
 			}
 			if from := t.position(int(e.E.Param)); from != "" && to != "" && from != to {
-				out.flows[flow{from, to}] = true
+				out.found(flow{from, to}, e.Assumed())
 			}
 		}
 	}
@@ -99,12 +112,7 @@ func (b *bodies) of(t target) body {
 			continue
 		}
 		for _, c := range site.AllCategories() {
-			f := flow{from, sinkPrefix + c}
-			if r.Unsure {
-				out.doubted[f] = true
-			} else {
-				out.flows[f] = true
-			}
+			out.found(flow{from, sinkPrefix + c}, r.Unsure || r.Assumed())
 		}
 	}
 	for _, i := range unread {

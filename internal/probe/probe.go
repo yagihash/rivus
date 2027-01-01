@@ -3,8 +3,10 @@ package probe
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -35,6 +37,17 @@ type Config struct {
 	// RuleFiles are rule files whose rows are compared, added to the built-in ones. The bodies are analysed with the
 	// built-in rules only, so that a row under check does not stand for a body in the analysis of another target.
 	RuleFiles []string
+	// Bundled are shipped model files whose rows are compared: names of files, "std" or "packs" (bundled.go).
+	Bundled []string
+	// Rows are symbols that rows name, which are targets too. Unlike Funcs, one that has no body is not an error: it is
+	// listed (Report.NoBody).
+	Rows []string
+	// Unrowed, when set, is an import path whose exported functions and methods with no row are listed (Report.Missing),
+	// not analysed; it is loaded when Load is empty, as are the packages of the standard library that the functions of Rows
+	// call.
+	Unrowed string
+	// FuncTimeout bounds the analysis of one function; zero is the default of the engine.
+	FuncTimeout time.Duration
 	// Whole analyses everything that the loaded packages reach as well as the targets. It is there to show that the
 	// narrowed analysis gives the same summaries.
 	Whole bool
@@ -48,7 +61,9 @@ type Report struct {
 	Funcs []FuncReport
 	// Missing are the targets that no row names.
 	Missing []string
-	Stats   Stats
+	// NoBody are the symbols of Config.Rows that no function with a body was loaded for.
+	NoBody []string
+	Stats  Stats
 	// Summaries is one line per analysed function that says what its summary is (taint.Engine.WriteSummaryDump): two
 	// runs give the same line for a function when they found the same of it.
 	Summaries map[string]string
@@ -69,11 +84,22 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := rules(cfg.RuleFiles)
+	bundled, err := bundledSets(cfg.Bundled)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := rules(cfg.RuleFiles, bundled...)
 	if err != nil {
 		return nil, err
 	}
 	patterns := cfg.Load
+	if len(patterns) == 0 && cfg.Unrowed != "" {
+		callees, err := stdCallees(cfg.Dir, cfg.Unrowed, cfg.Rows)
+		if err != nil {
+			return nil, err
+		}
+		patterns = append([]string{cfg.Unrowed}, callees...)
+	}
 	if len(patterns) == 0 {
 		patterns = []string{"./..."}
 	}
@@ -86,9 +112,20 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	rep.Stats.Load = time.Since(start)
 	start = time.Now()
 
-	targets, err := targetsOf(prog, cfg.Packages, cfg.Funcs)
-	if err != nil {
-		return nil, err
+	funcs := cfg.Funcs
+	if len(cfg.Rows) > 0 {
+		var found []string
+		found, rep.NoBody = withBody(prog, cfg.Rows)
+		funcs = slices.Concat(funcs, found)
+	}
+	var targets []target
+	if len(cfg.Packages)+len(funcs) > 0 {
+		if targets, err = targetsOf(prog, cfg.Packages, funcs); err != nil {
+			return nil, err
+		}
+		if len(targets) == 0 {
+			return nil, errors.New("probe: no function to probe")
+		}
 	}
 	opts := goir.Options{All: true, Roots: rootsOf(targets)}
 	if cfg.Whole {
@@ -118,6 +155,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	analyse := func(numeric bool) *bodies {
 		topts := taint.DefaultOptions()
 		topts.TrackUnread = true
+		topts.FuncTimeout = cfg.FuncTimeout
 		// as analyze does for Go: it follows one character without -numeric-taint, which follows every number
 		topts.NumericTaint, topts.CharTaint = numeric, !numeric
 		eng := taint.New(graph, texts, st, analysis, topts)
@@ -140,6 +178,17 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		return nil, err
 	}
 
+	if cfg.Unrowed != "" {
+		exported, err := targetsOf(prog, []string{cfg.Unrowed}, nil)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range exported {
+			if !rowOf(rows, t, true).any {
+				rep.Missing = append(rep.Missing, t.symbol)
+			}
+		}
+	}
 	for _, t := range targets {
 		row := rowOf(rows, t, cfg.Numeric)
 		if !row.any {
@@ -176,32 +225,64 @@ func (r *Report) dump(eng *taint.Engine) error {
 	return nil
 }
 
-// rules are the built-in rules and those of the model and rule files, layered as the CLI layers them.
-func rules(paths []string) (*model.Rules, error) {
-	var files []modelfile.File
-	for _, p := range paths {
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return nil, fmt.Errorf("probe: %w", err)
-		}
-		files = append(files, modelfile.File{Name: p, Data: data})
-	}
-	y, err := builtin.Layer(files, modelfile.Options{})
-	if err != nil {
-		return nil, fmt.Errorf("probe: %w", err)
-	}
-	sets, err := y.Load()
+// userSets are the rule sets of the model and rule files, layered on the built-in ones.
+func userSets(paths []string) ([]*model.RuleSet, error) {
+	y, err := layer(paths)
 	if err != nil {
 		return nil, err
 	}
+	return layeredUser(y, paths)
+}
+
+func layeredUser(y builtin.Layering, paths []string) ([]*model.RuleSet, error) {
+	var out []*model.RuleSet
 	for _, p := range paths {
 		set, err := y.UserRuleSet(p)
 		if err != nil {
 			return nil, err
 		}
-		sets = append(sets, set)
+		out = append(out, set)
 	}
-	r := model.Merge(sets...)
+	return out, nil
+}
+
+func layer(paths []string) (builtin.Layering, error) {
+	var files []modelfile.File
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return builtin.Layering{}, fmt.Errorf("probe: %w", err)
+		}
+		files = append(files, modelfile.File{Name: p, Data: data})
+	}
+	y, err := builtin.Layer(files, modelfile.Options{})
+	if err != nil {
+		return builtin.Layering{}, fmt.Errorf("probe: %w", err)
+	}
+	return y, nil
+}
+
+// rules are the built-in rules and those of the model and rule files, layered as the CLI layers them.
+func rules(paths []string, more ...*model.RuleSet) (*model.Rules, error) {
+	y, err := layer(paths)
+	if err != nil {
+		return nil, err
+	}
+	sets, err := y.Load()
+	if err != nil {
+		return nil, err
+	}
+	user, err := layeredUser(y, paths)
+	if err != nil {
+		return nil, err
+	}
+	// the shipped sets that Load has are not given twice
+	for _, m := range more {
+		if !slices.ContainsFunc(sets, func(s *model.RuleSet) bool { return s.Name == m.Name }) {
+			sets = append(sets, m)
+		}
+	}
+	r := model.Merge(append(sets, user...)...)
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}

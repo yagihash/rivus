@@ -35,23 +35,29 @@ func TestVerdicts(t *testing.T) {
 		got[strings.Replace(f.Symbol, "example.com/lib.", "", 1)] = f
 	}
 	for name, want := range map[string][]string{
-		"Upper":      {"arg0>result0: match"},
-		"Join":       {"arg0>result0: match", "arg1>result0: not in the row"},
-		"First":      {"arg0>result0: match", "arg1>result0: not in the body"},
-		"Wrap":       {"arg0>result0: cannot confirm"},
-		"Asm":        {"arg0>result0: cannot confirm"},
-		"Encode":     {"arg0>result0: match"},
-		"Apply":      {"arg1>result0: cannot confirm"},
-		"(*Box).Set": {"arg0>recv: match"},
-		"Save":       {"arg0>: cannot confirm", "arg1>: cannot confirm"},
-		"Remember":   {"arg0>global example.com/lib.Last: not in the row"},
-		"Run":        {"arg0>sink:command_injection: match"},
-		"Safe":       {"arg0>sink:command_injection: not in the body"},
+		"Upper":  {"arg0>result0: match"},
+		"Join":   {"arg0>result0: match", "arg1>result0: not in the row"},
+		"First":  {"arg0>result0: match", "arg1>result0: not in the body"},
+		"Wrap":   {"arg0>result0: cannot confirm"},
+		"Asm":    {"arg0>result0: cannot confirm"},
+		"Encode": {"arg0>result0: match"},
+		"Apply":  {"arg1>result0: cannot confirm"},
+		// a flow by a way that rests on no guess is compared, whatever else of the argument cannot be told
+		"Log":     {"arg0>result0: not in the row"},
+		"Printed": {"arg0>result0: match", "arg0>sink:command_injection: not in the row"},
+		// by a way that rests on a guess alone it is not, whether the row says it or not
+		"Guessed":     {"arg0>result0: cannot confirm"},
+		"GuessedSink": {"arg0>sink:command_injection: cannot confirm"},
+		"(*Box).Set":  {"arg0>recv: match"},
+		"Save":        {"arg0>: cannot confirm", "arg1>: cannot confirm"},
+		"Remember":    {"arg0>global example.com/lib.Last: not in the row"},
+		"Run":         {"arg0>sink:command_injection: match"},
+		"Safe":        {"arg0>sink:command_injection: not in the body"},
 		// data that becomes a number is not followed: no flow of it is denied, and a "pure" row does not agree
 		"Renumber":            {"arg0>result0: cannot confirm"},
 		"RenumberPure":        {"arg0>: cannot confirm"},
 		"(*Box).RenumberKept": {"arg0>result0: cannot confirm"},
-		"Number":              {"arg0>result0: cannot confirm"},
+		"Number":              {"arg0>result0: number argument"},
 		// text that is read into a struct is not followed
 		"Year": {"arg0>result0: cannot confirm"},
 		// one character at a time is followed, as analyze does by default
