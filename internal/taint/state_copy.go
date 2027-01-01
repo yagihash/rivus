@@ -28,7 +28,7 @@ func (s *state) copyLocSkipping(src, dst Loc, w func(f found) *why, withParams b
 		if skip != nil && skip(f) {
 			continue
 		}
-		if s.order != nil && s.unseenAtRead(f) {
+		if s.order != nil && s.unseenAtRead(f, src.Path) {
 			continue
 		}
 		if s.isDroppedSeed(src, f) {
