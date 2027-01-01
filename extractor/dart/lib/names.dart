@@ -76,6 +76,10 @@ String typeId(DartType? t) {
   return 'dynamic';
 }
 
+/// Whether [t] is a `Future` or a `FutureOr`: what `await` takes, which is the value that is waited for.
+bool isFuture(DartType? t) =>
+    t is InterfaceType && libraryUri(t.element) == 'dart:async' && (_name(t.element) == 'Future' || _name(t.element) == 'FutureOr');
+
 /// How the engine sees a type: a value that stands for itself, or one that
 /// refers to storage (an object, a collection).
 String typeClass(DartType? t) {
@@ -108,7 +112,7 @@ String typeClass(DartType? t) {
       }
     }
     // await is transparent: a Future is the value that is waited for, so it refers to storage when that value does
-    if (uri == 'dart:async' && (name == 'Future' || name == 'FutureOr')) return typeClass(t.typeArguments.first);
+    if (isFuture(t)) return typeClass(t.typeArguments.first);
     if (uri == 'dart:async') return 'other'; // a Stream holds the values that `await for` takes out
     if (uri == 'dart:collection') return 'container';
     if (t.element is EnumElement) return 'other';

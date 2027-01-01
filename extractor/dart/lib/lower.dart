@@ -756,11 +756,13 @@ class FnLower {
     final ok = local('', null);
     final k = local('', null);
     // the element is typed when it is an object or a collection, so that what the loop body writes through it reaches the
-    // element of the list (a value of a type that the engine has no class for stands for itself, a copy)
-    final et = isAwait || over == null ? null : _iterableElement(over.staticType);
+    // element of the list (a value of a type that the engine has no class for stands for itself, a copy). What a stream gives is
+    // typed only when it is a Future
+    var et = over == null ? null : (isAwait ? _streamElement(over.staticType) : _iterableElement(over.staticType));
+    if (isAwait && !isFuture(et)) et = null;
     final ec = typeClass(et);
-    // a `dynamic` or `Object` element says so: the engine looks for an object behind the slot it is read from
-    final typed = ec == 'pointer' || ec == 'container' || et is DynamicType || (et?.isDartCoreObject ?? false);
+    // a `dynamic` or `Object` element, and a Future of one, say so: the engine looks for an object behind the slot it is read from
+    final typed = ec == 'pointer' || ec == 'container' || et is DynamicType || (et?.isDartCoreObject ?? false) || isFuture(et);
     final v = local('', typed ? et : null);
     out.locals[ok] = Local('', 'dart:core#bool', 'bool');
     // the type of what an `await for` receives, for the rules that name a type of value (`param_type`): the loop variable is a local,

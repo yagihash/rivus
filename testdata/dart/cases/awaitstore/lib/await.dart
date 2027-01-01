@@ -362,3 +362,54 @@ Future<void> dynamicParameterF() async {
 void keep(Untyped d, Future<dynamic> x) {
   d.f = x;
 }
+
+// the element that a loop reads says that it is a Future of no class too
+Future<void> loopF() async {
+  for (final f in <Future<dynamic>>[make(source())]) {
+    final P p = await f;
+    sink(p.a);
+  }
+}
+
+Future<void> loopC() async {
+  for (final f in <Future<dynamic>>[make(source())]) {
+    final P p = await f;
+    sink(p.b);
+  }
+}
+
+Future<void> eachObject(List<Future<Object>> l) async {
+  for (final f in l) {
+    sink(((await f) as P).a);
+  }
+}
+
+Future<void> loopParameterF() async {
+  await eachObject([make(source())]);
+}
+
+Future<void> eachGeneric<T>(List<Future<T>> l) async {
+  for (final f in l) {
+    sink(((await f) as P).a);
+  }
+}
+
+Future<void> loopGenericF() async {
+  await eachGeneric<P>([make(source())]);
+}
+
+Stream<Future<P>> pendingOnes(List<Future<P>> l) async* {
+  yield l[0];
+}
+
+Future<void> awaitForF() async {
+  await for (final f in pendingOnes([make(source())])) {
+    sink((await f).a);
+  }
+}
+
+Future<void> awaitForC() async {
+  await for (final f in pendingOnes([make(source())])) {
+    sink((await f).b);
+  }
+}
