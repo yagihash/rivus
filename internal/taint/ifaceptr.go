@@ -215,7 +215,7 @@ func locsOf(ls []Loc) map[Loc]bool {
 }
 
 // ifaceSlots are the cells that the interface value v was loaded out of: a variable through its address, a field, an element,
-// the step of a range, or an element that a call returned (returnedSlots).
+// a receive from a channel, the step of a range, or an element that a call returned (returnedSlots).
 func (s *state) ifaceSlots(v *sg.Value) []Loc {
 	if v == nil || v.Class != ir.ClassInterface || v.Kind != sg.KResult || v.Instr == nil || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || s.eng.prog.HasEnv {
 		return nil
@@ -229,7 +229,8 @@ func (s *state) ifaceSlots(v *sg.Value) []Loc {
 	case ir.OpIndexLoad:
 		return suffix(s.locs(in.Args[0]), "[]")
 	case ir.OpCall:
-		if isRangeValue(v) {
+		// what a channel holds are its elements (chanelem.go): a receive is a load of one, as the step of a range is
+		if isRangeValue(v) || isChanRecv(in) {
 			return suffix(s.locs(in.Args[0]), "[]")
 		}
 		return s.returnedSlots(v)
