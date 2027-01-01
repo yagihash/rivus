@@ -444,10 +444,22 @@ int _readMember(FnLower f, Element? el, int? base, AstNode n, DartType? t, Pos a
 
 /// The function that stands for `recv.method` used as a value: it takes the arguments of the method, holds
 /// the receiver as what it captured, and calls the method on it. One for each method (the receiver is
-/// what a closure made of it captures). Returns its id.
+/// what a closure made of it captures), and one more for each class of receiver that fewer candidates run for.
+/// Returns its id.
 String _boundMethod(FnLower f, ExecutableElement method, AstNode n) {
   final m = method.baseElement;
-  final id = '${funcId(m)}\$bound${f.out.dep ? '\$dep' : ''}';
+  final decl = m.enclosingElement;
+  // the class whose candidates the function calls: the declaring one, or the receiver's where fewer of them run for it
+  // (a class that inherits the method runs no override of another), as for a direct call
+  var cls = decl is InterfaceElement ? decl : null;
+  var of = '';
+  final narrow = _staticReceiverClass(method, _receiverTypeOf(n));
+  if (narrow != null && cls != null && f.prog.candidates(method, narrow).length < f.prog.candidates(method, cls).length) {
+    cls = narrow;
+    of = '\$${classKey(narrow).replaceAll('#', '.')}';
+  }
+  // (the id ends in `$bound`, which the core reads)
+  final id = '${funcId(m)}$of\$bound${f.out.dep ? '\$dep' : ''}';
   if (!f.prog.boundDone.add(id)) return id;
   final out = FuncOut(id)
     ..symbol = ''
@@ -473,15 +485,14 @@ String _boundMethod(FnLower f, ExecutableElement method, AstNode n) {
   }
   // typed with the class of the method, so that the receiver is an object (a pointer): the closure captures the object itself, and what
   // the method writes through it is written to the object that the tear-off was made of
-  final decl = m.enclosingElement;
   final recv = child.local('', decl is InterfaceElement ? decl.thisType : null);
   child.captures.add(thisKey);
   child.captureLocal[thisKey] = recv;
   child.vars[thisKey] = recv;
-  // the function is one for the method (boundDone), shared by every tear-off of it whatever the type of its receiver: the
-  // candidates are made from the declaring class, not from the receiver of the tear-off that came first
+  // the function is one for the method and [cls] (boundDone), shared by every tear-off of them: the candidates are made from
+  // [cls], not from the receiver of the tear-off that came first
   // the call has no place in the source, as the one of a wrapper of Go: the source writes the call of the value, not this one
-  final r = _call(child, m, recv, args, null, n, Pos.none, recvClass: decl is InterfaceElement ? decl : null, inTearOff: true);
+  final r = _call(child, m, recv, args, null, n, Pos.none, recvClass: cls, inTearOff: true);
   child.ret([r], Pos.none);
   child.finishCaptures();
   f.prog.out.func(out);

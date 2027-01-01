@@ -74,6 +74,7 @@ entries:
 	// the whole list: a class that only inherits runs no override
 	want := []string{
 		"acrossQuiet -> Quiet.w",
+		"boundHeirReaches -> Leak.w",
 		"heirReaches -> Leak.w",
 		"lastMixinReaches -> Loud.w",
 	}

@@ -116,3 +116,8 @@ class Holder {
 }
 
 void boundHeir() => Holder(Silent().w).get(source());
+
+void boundHeirReaches() {
+  final f = Heir().w;
+  f(source());
+}
