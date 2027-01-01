@@ -31,6 +31,11 @@ func TestBodiesWithoutTheRowsOfTheirPackage(t *testing.T) {
 		"example.com/own.Inner": {"arg0>result0: match", "arg1>result0: not in the body"},
 		// the row of a function of another package stands for it as before
 		"example.com/own.Across": {"arg0>result0: match", "arg1>result0: not in the row"},
+		// an instance of generic code has the rows of its origin, which are dropped with its body
+		"example.com/own.OuterGen": {"arg0>result0: match", "arg1>: match"},
+		"example.com/own.OuterBox": {"arg0>result0: match", "arg1>: match"},
+		// an interface has no body: its row stays, also where the compiler makes a function of its method
+		"example.com/own.ThroughBound": {"arg0>: match", "arg1>result0: match"},
 		// a function without a body has its row alone to say what it does
 		"example.com/own.ThroughAsm": {"arg0>result0: match"},
 		// a flow that the bodies show only with a row of the package is not held against the row that says it
@@ -48,6 +53,29 @@ func TestBodiesWithoutTheRowsOfTheirPackage(t *testing.T) {
 	}
 	if !slices.Contains(r.NoBody, "example.com/own.Asm") {
 		t.Errorf("the function whose row stays is not listed: %q", r.NoBody)
+	}
+}
+
+// The origin of a generic function is converted when its package is probed, which is not so when only its callers are
+// asked about: the row of an instance is dropped all the same.
+func TestTheRowsOfInstancesAreDroppedFromTheirCallers(t *testing.T) {
+	r, err := Run(context.Background(), Config{
+		Dir:       "testdata/own",
+		Load:      []string{"./..."},
+		Funcs:     []string{"example.com/own.OuterGen", "example.com/own.OuterBox"},
+		RuleFiles: []string{"testdata/own.rows.yaml"},
+		shipped:   []string{"testdata/own.shipped.yaml"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Funcs) != 2 {
+		t.Fatalf("got %d functions, want 2", len(r.Funcs))
+	}
+	for _, f := range r.Funcs {
+		if have, want := lines(f), []string{"arg0>result0: match", "arg1>: match"}; !slices.Equal(have, want) {
+			t.Errorf("%s (%s): got %q, want %q", f.Symbol, f.Why, have, want)
+		}
 	}
 }
 

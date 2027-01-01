@@ -10,3 +10,9 @@ entries:
     moves: [{from: arg0, to: result}]
   - function: (*example.com/own.Reg).bind
     moves: [{from: recv, to: arg0}]
+  - function: example.com/own.Gen
+    moves: [{from: args, to: result}]
+  - function: (*example.com/own.Box[T]).Pick
+    moves: [{from: args, to: result}]
+  - function: (example.com/own.Doer).Do
+    moves: [{from: arg0, to: result}]

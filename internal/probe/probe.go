@@ -155,7 +155,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	}
 	vars := packageVars(prog)
 	// before the conversion, which lets go of the bodies of go/ssa
-	bodiless := withoutBody(prog, targets)
+	bodied, bodiless := declared(prog, targets)
 	converted, err := goir.Extract(prog, opts)
 	if err != nil {
 		return nil, err
@@ -168,10 +168,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	}
 	texts := goir.NewTexts(prog)
 	src := ir.MemSource(converted)
-	dropped, kept, err := dropOwnRows(analysis, bodiless, src, targets)
-	if err != nil {
-		return nil, err
-	}
+	dropped, kept := dropOwnRows(analysis, bodied, bodiless)
 	if len(kept) > 0 {
 		rep.NoBody = slices.Compact(slices.Sorted(slices.Values(slices.Concat(rep.NoBody, kept))))
 	}

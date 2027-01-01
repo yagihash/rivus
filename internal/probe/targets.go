@@ -131,17 +131,22 @@ func withBody(prog *gossa.Program, symbols []string) (found, not []string) {
 	return found, not
 }
 
-// withoutBody are the symbols of the functions and methods declared in the packages of the targets that have no body
-// (assembly, a function of the runtime). It is asked before the conversion.
-func withoutBody(prog *gossa.Program, targets []target) []string {
+// declared are the rule names of the functions and methods declared in the packages of the targets: those with a body,
+// and those without one (assembly, a function of the runtime). It goes by what the source declares, not by the converted
+// code: an instance of generic code has the name of its declaration, and so has a wrapper that the compiler makes of a
+// method of an interface, which declares no body. It is asked before the conversion, which lets go of the bodies.
+func declared(prog *gossa.Program, targets []target) (bodied, bodiless []string) {
 	probed := map[string]bool{}
 	for _, t := range targets {
 		probed[t.pkg] = true
 	}
-	var out []string
 	add := func(obj *types.Func) {
-		if fn := prog.SSA.FuncValue(obj); fn != nil && len(fn.Blocks) == 0 {
-			out = append(out, gossa.FuncID(fn))
+		switch fn := prog.SSA.FuncValue(obj); {
+		case fn == nil:
+		case len(fn.Blocks) > 0:
+			bodied = append(bodied, gossa.Symbol(fn))
+		default:
+			bodiless = append(bodiless, gossa.Symbol(fn))
 		}
 	}
 	for _, p := range prog.SSA.AllPackages() {
@@ -161,7 +166,7 @@ func withoutBody(prog *gossa.Program, targets []target) []string {
 			}
 		}
 	}
-	return out
+	return bodied, bodiless
 }
 
 // rootsOfTarget are the symbols that the analysis of a target starts from: the target, and the initializer of its
