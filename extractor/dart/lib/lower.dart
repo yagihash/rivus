@@ -759,8 +759,9 @@ class FnLower {
     // element of the list (a value of a type that the engine has no class for stands for itself, a copy)
     final et = isAwait || over == null ? null : _iterableElement(over.staticType);
     final ec = typeClass(et);
-    // a `dynamic` or `Object` element says so: the engine looks for an object behind the slot it is read from
-    final typed = ec == 'pointer' || ec == 'container' || et is DynamicType || (et?.isDartCoreObject ?? false);
+    // an element of no class (`dynamic`, `Object`, a type variable without a bound) says so: the engine looks for an object
+    // behind the slot it is read from
+    final typed = ec == 'pointer' || ec == 'container' || const {'dynamic', 'dart:core#Object'}.contains(typeId(et));
     final v = local('', typed ? et : null);
     out.locals[ok] = Local('', 'dart:core#bool', 'bool');
     // the type of what an `await for` receives, for the rules that name a type of value (`param_type`): the loop variable is a local,
