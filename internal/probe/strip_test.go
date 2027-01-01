@@ -26,14 +26,13 @@ func TestStripRowedTakesOutOnlyWhatARowStandsFor(t *testing.T) {
 		rules.Propagators[s] = []model.Propagator{{Symbol: s}}
 	}
 	rules.Propagators["q.Kept"][0].FlowsUnlessBody = true
-	stripped := stripRowed(p, rules, []target{{pkg: "p"}})
+	src := ir.MemSource(p)
+	stripped := stripRowed(src, rules, []target{{pkg: "p"}})
 	if want := map[ir.FuncID]string{"q.Rowed": "q.Rowed"}; !maps.Equal(stripped, want) {
 		t.Errorf("stripped %v, want %v", stripped, want)
 	}
 	var left []ir.FuncID
-	for _, f := range p.Funcs {
-		left = append(left, f.ID)
-	}
+	ir.Walk(src, func(_ ir.Ref, f *ir.Func) { left = append(left, f.ID) })
 	if want := []ir.FuncID{"p.F", "p.F$1", "q.Rowless", "q.Kept", "(q.T).M", "(q.T).String"}; !slices.Equal(left, want) {
 		t.Errorf("left %v, want %v", left, want)
 	}

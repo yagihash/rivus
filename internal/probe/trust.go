@@ -45,13 +45,13 @@ func rowName(symbol, id string) string {
 // their bodies are not read: a call of one is a call of a function without a body, as of a declared package in analyze.
 // The rest of what is outside is read as before. One stays where a call can reach it without its row: an implementation
 // of a method of an interface, and a method that fmt or the like calls. It returns the names of those taken out.
-func stripRowed(p *ir.Program, rules *model.Rules, targets []target) map[ir.FuncID]string {
+func stripRowed(src ir.Source, rules *model.Rules, targets []target) map[ir.FuncID]string {
 	probed := map[string]bool{}
 	for _, t := range targets {
 		probed[t.pkg] = true
 	}
 	read := map[ir.FuncID]bool{}
-	for _, f := range p.Funcs {
+	ir.Walk(src, func(_ ir.Ref, f *ir.Func) {
 		for _, b := range f.Blocks {
 			for _, in := range b.Instrs {
 				c := in.Callee
@@ -68,17 +68,21 @@ func stripRowed(p *ir.Program, rules *model.Rules, targets []target) map[ir.Func
 				}
 			}
 		}
-	}
+	})
 	stripped := map[ir.FuncID]string{}
-	p.Funcs = slices.DeleteFunc(p.Funcs, func(f *ir.Func) bool {
+	var drop []ir.Ref
+	ir.Walk(src, func(ref ir.Ref, f *ir.Func) {
 		name := rowName(f.Symbol, string(f.ID))
 		// a row that `read_anyway` keeps is read besides its body (taint.state.readsBody)
 		if probed[model.UnitOf(name)] || read[f.ID] || !rules.HasModel(name) || rules.KeepsBody(name) {
-			return false
+			return
 		}
 		stripped[f.ID] = name
-		return true
+		drop = append(drop, ref)
 	})
+	for _, ref := range drop {
+		src.Drop(ref)
+	}
 	return stripped
 }
 

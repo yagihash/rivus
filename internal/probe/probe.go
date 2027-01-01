@@ -176,7 +176,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	}
 	var stripped map[ir.FuncID]string
 	if cfg.trustRows {
-		stripped = stripRowed(converted, analysis, targets)
+		stripped = stripRowed(src, analysis, targets)
 	}
 	st := sites.Enumerate(src, texts, analysis)
 	graph, err := sg.BuildConsumingContext(ctx, src)
