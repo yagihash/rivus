@@ -169,7 +169,7 @@ func (s *state) ifaceTargetParts(v *sg.Value, path string) (made, slotted []Loc)
 	if len(ptrs) == 0 && len(slots) == 0 && len(boxes) == 0 {
 		return nil, nil
 	}
-	held := s.pointees(slots)
+	held := s.ifaceHeld(slots)
 	if len(path) >= 2 && path[0] == '/' && path[1] == '*' && (len(path) == 2 || path[2] == '/') {
 		path = path[2:]
 	}

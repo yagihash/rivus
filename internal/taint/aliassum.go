@@ -51,7 +51,8 @@ const (
 	spareElem                         // one added later, which must not push out any of those (the elements of getterAliases)
 	spareIfaceElem                    // one added later, which must not push out any of those (ifaceElemAliases)
 	spareCopied                       // one added later, which must not push out any of those (a copy in an object or a list)
-	spareParamCopied                  // the newest one, which must not push out any of those (paramCopyAliases)
+	spareParamCopied                  // one added later, which must not push out any of those (paramCopyAliases)
+	spareAppended                     // the newest one, which must not push out any of those (appendedElemAliases)
 )
 
 // aliasRetGlobal is the Kind of an AliasOut that says that the result itself is the address of a package variable (`return &G`, or a
@@ -72,6 +73,18 @@ const aliasCopy = "copy"
 // aliasParamCopy is aliasCopy for a cell of a parameter: the cell Path of the parameter Index holds, after the call, a copy of the
 // struct that is at TPath of the parameter Param (`a.in = r.in`; paramCopyAliases).
 const aliasParamCopy = "paramcopy"
+
+// aliasElemCopy says that the cell Path of the parameter Index, the elements of a slice that the function appended to, holds a copy
+// of the struct that is at TPath of the parameter Param. It is read as aliasElemHeld is, and only for the interface values in it:
+// it is not a copy in copyOf.
+const aliasElemCopy = "elemcopy"
+
+// aliasElemHeld says that the interface value in the cell Path of the parameter Index, a field of the elements of a slice that the
+// function appended to, refers to what is at TPath of the parameter Param (appendedElemAliases). It is not a pointer in ptrAlias: the
+// elements of all the calls are one cell, and what every callee writes through it would be written to each object that was ever
+// appended, which multiplies the work of a program that subscribes many objects. So a caller reads it only for a value that it takes
+// out of the cell itself (ifaceHeld).
+const aliasElemHeld = "elemheld"
 
 // maxAliasOuts bounds the aliases a summary says, for every language (boundAliases is the one place that cuts): a function that makes
 // more is not told apart from one that says the shortest of them (aliasSteps), those of the same length in the order of
@@ -203,7 +216,9 @@ func (s *state) retGlobalAliases() []AliasOut {
 // Dart, where every object is held by pointer, gets them all (slotAliasOuts), also through the objects that the function made
 // (wrappedSlotAliases), the results that are a parameter too (aliasRet), the steps of the closure values (capSummaryAliases) and an
 // object that two cells of a result hold (sharedFieldAliases); Go
-// gets the parameters that the function itself stores, or appends, into a field of another, or puts into a slice or a channel that another is or holds (paramStoreAliases), the copies of a struct of a parameter that it
+// gets the parameters that the function itself stores, or appends, into a field of another, or puts into a slice or a channel that
+// another is or holds (paramStoreAliases), what the structs that it appends to a field hold in their interface fields
+// (appendedElemAliases), the copies of a struct of a parameter that it
 // puts into a field of another (paramCopyAliases), the fields of a
 // parameter that hold the pointer, or the address, of a field of another (fieldPointerAliases), of an object that it hands back by pointer or in an
 // interface (constructorAliases, which also says the objects that are a copy of a struct of a parameter) or of a struct that it
@@ -341,6 +356,26 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 				}
 				continue
 			}
+			if a.Kind == aliasElemHeld || a.Kind == aliasElemCopy {
+				if a.Index < len(argv) && argv[a.Index] != nil {
+					held := &s.elemHeld
+					targets := s.argReferents(argv[a.Param], a.TPath)
+					if a.Kind == aliasElemCopy {
+						held, targets = &s.elemCopies, s.throughPointers(targets)
+					}
+					for _, l := range s.locs(argv[a.Index]) {
+						for _, t := range targets {
+							if steps++; steps%aliasCheckEvery == 0 && s.after(limit) {
+								return changed, false
+							}
+							if addElemHeld(held, Loc{l.Root, l.Path + a.Path}, t) {
+								changed = true
+							}
+						}
+					}
+				}
+				continue
+			}
 			if a.Kind == aliasCopy || a.Kind == aliasParamCopy {
 				var dsts []Loc
 				if a.Kind == aliasCopy {
@@ -424,7 +459,7 @@ func (s *state) argReferents(v *sg.Value, tpath string) []Loc {
 			at, tpath = refs, rest
 		}
 	} else if s.isGo && v.Class == ir.ClassInterface {
-		held := append(s.heldByIface(v), s.pointees(s.ifaceSlots(v))...)
+		held := append(s.heldByIface(v), s.ifaceHeld(s.ifaceSlots(v))...)
 		for _, l := range held {
 			// what an earlier call of the chain handed back and that holds pointers of its own is left out: what it holds
 			// is here already, and every call would otherwise hold one more place than the one before
@@ -437,6 +472,49 @@ func (s *state) argReferents(v *sg.Value, tpath string) []Loc {
 	out := make([]Loc, len(at))
 	for i, l := range at {
 		out[i] = Loc{l.Root, l.Path + tpath}
+	}
+	return out
+}
+
+// addElemHeld records in m (elemHeld or elemCopies) that the cell has to do with target, and reports whether that is new.
+func addElemHeld(m *map[Loc][]Loc, cell, target Loc) bool {
+	if cell == target || slices.Contains((*m)[cell], target) {
+		return false
+	}
+	if *m == nil {
+		*m = map[Loc][]Loc{}
+	}
+	(*m)[cell] = append((*m)[cell], target)
+	return true
+}
+
+// ifaceHeld are the places that the values in these cells, which an interface value was loaded out of (ifaceSlots), refer to: what
+// the pointers in them point to, and what setters appended to them (aliasElemHeld, aliasElemCopy).
+func (s *state) ifaceHeld(slots []Loc) []Loc {
+	out := s.pointees(slots)
+	if len(s.elemHeld) == 0 && len(s.elemCopies) == 0 {
+		return out
+	}
+	n := len(out)
+	for _, sl := range slots {
+		for l := range s.copiedBack(sl) {
+			// A setter says what it appended for every element ("[]"), so a read at a constant index is looked up there too;
+			// the path as it is stays, for a constant index in the path of the container itself.
+			for _, at := range slices.Compact([]Loc{l, {l.Root, collapseIdx(l.Path)}}) {
+				out = append(out, s.elemHeld[at]...)
+				for i := 0; i <= len(at.Path); i++ {
+					if i < len(at.Path) && at.Path[i] != '/' {
+						continue
+					}
+					for _, src := range s.elemCopies[Loc{at.Root, at.Path[:i]}] {
+						out = append(out, s.pointees([]Loc{{src.Root, src.Path + at.Path[i:]}})...)
+					}
+				}
+			}
+		}
+	}
+	if len(out) > n {
+		out = distinctLocs(out)
 	}
 	return out
 }
@@ -669,8 +747,8 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 	for _, c := range fns {
 		var argv []*sg.Value
 		for _, a := range c.sum.Aliases {
-			// (the Index of an aliasParamCopy is a parameter, not a result)
-			if a.Kind == aliasParamCopy || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+			// (the Index of these kinds is a parameter, not a result)
+			if a.Kind == aliasParamCopy || a.Kind == aliasElemCopy || a.Kind == aliasElemHeld || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
 				continue
 			}
 			if a.Kind == aliasRetGlobal {

@@ -10,7 +10,8 @@ import (
 
 // paramStoreAliases are the OutParam entries of a Go function: a store in its own body that puts a parameter as it is into a field
 // of another parameter (`b.o = o`, `l.list[0] = o`), into a slice or a channel that another parameter is, points to or holds
-// (`l[0] = o`, `c <- o`; the elements are not told apart), or appends it to a slice of one (appendedParamAliases); fieldPointerAliases; and constructorAliases. Go says of the parameters no
+// (`l[0] = o`, `c <- o`; the elements are not told apart), or appends it to a slice of one (appendedParamAliases, and in a struct:
+// appendedElemAliases); fieldPointerAliases; and constructorAliases. Go says of the parameters no
 // more than that of what slotAliasOuts says: not the other aliases that the function has from its callees (a setter that calls a
 // setter) and not a struct handed back by value (resultCellAliases'). Every one of those in every summary makes the summaries of
 // a program full of pointers several times as large.
@@ -25,6 +26,7 @@ func (s *state) paramStoreAliases(g *heldGraph) []AliasOut {
 		stored := storedValue(in)
 		if in.Op == ir.OpFieldStore {
 			out = append(out, s.appendedParamAliases(in, stored)...)
+			out = append(out, s.appendedElemAliases(in, stored)...)
 		}
 		for _, v := range s.aliasRowSources(stored) {
 			direct := pointerLike(v) && v.Kind == sg.KParam
@@ -90,6 +92,54 @@ func (s *state) appendedParamAliases(in *sg.Instr, v *sg.Value) []AliasOut {
 		}
 	}
 	return out // (boundAliases sorts them: the order of the map does not show)
+}
+
+// appendedElemAliases are the entries for the structs that a setter appends to a slice of a field of another parameter
+// (`d.ents = append(d.ents, ent{name, n})`, `append(d.ents, e)`, `append(d.ents, es...)`): an interface field of an element holds
+// what the interface parameter that was put there refers to (aliasElemHeld), and an element that is a copy of a struct of a
+// parameter is a copy of it (aliasElemCopy). A pointer field is not said here.
+func (s *state) appendedElemAliases(in *sg.Instr, v *sg.Value) []AliasOut {
+	if v.Kind != sg.KResult || v.Instr == nil || v.Instr.Op != ir.OpCall || v.Instr.Callee == nil || builtinName(v.Instr) != "append" {
+		return nil
+	}
+	var into []Loc
+	for _, slot := range s.slotsOf(in) {
+		if _, ok := s.paramRoot[slot.Root]; ok && slot.Root.V.Kind == sg.KParam && slot.Path != "" && !elementOfParam(slot.Path) {
+			into = append(into, slot)
+		}
+	}
+	if len(into) == 0 {
+		return nil
+	}
+	var out []AliasOut
+	add := func(kind, below string, from Root, tpath string) {
+		param, ok := s.paramRoot[from]
+		if !ok || from.V.Kind != sg.KParam {
+			return
+		}
+		for _, slot := range into {
+			if to := s.paramRoot[slot.Root]; to != param {
+				out = append(out, AliasOut{Kind: kind, Index: to, Path: pathJoin(slot.Path, "*/[]") + below, Param: param, TPath: tpath, Spare: spareAppended})
+			}
+		}
+	}
+	walk := s.copyWalk()
+	walk(suffix(s.locs(v), "[]"), func(cell Loc, below string) {
+		if cell.Root.V.Class != ir.ClassInterface {
+			add(aliasElemCopy, below, cell.Root, cell.Path)
+		}
+		for slot, targets := range s.ptrAlias {
+			if slot.Root != cell.Root || slot.Path == cell.Path || !pathHasPrefix(slot.Path, cell.Path) {
+				continue
+			}
+			for t := range targets {
+				if t.Path == "/*" && t.Root.V.Kind == sg.KParam && t.Root.V.Class == ir.ClassInterface {
+					add(aliasElemHeld, below+slot.Path[len(cell.Path):], t.Root, t.Path)
+				}
+			}
+		}
+	})
+	return out // (boundAliases sorts them)
 }
 
 // fieldPointerAliases are the OutParam entries of a Go function for a field of a parameter that holds the pointer that a field

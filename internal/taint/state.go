@@ -148,9 +148,12 @@ type state struct {
 	ptrStores []*sg.Instr
 	// appendCalls are the calls of the builtin append whose elements are given as a slice (Go): ptrAlias follows the elements into the result
 	appendCalls []*sg.Instr
-	heldCalls   []*sg.Instr // the calls of Rust's std that carry the pointers a container holds (heldelem.go)
-	valStores   []*sg.Instr
-	ptrAlias    map[Loc]map[Loc]struct{}
+	// elemHeld is what the interface values in the fields of the elements of a slice refer to, and elemCopies the structs that the
+	// elements are copies of, as setters that the function calls appended them (Go: aliasElemHeld, aliasElemCopy)
+	elemHeld, elemCopies map[Loc][]Loc
+	heldCalls            []*sg.Instr // the calls of Rust's std that carry the pointers a container holds (heldelem.go)
+	valStores            []*sg.Instr
+	ptrAlias             map[Loc]map[Loc]struct{}
 	// toldSame is the part of ptrAlias that a callee said of its results: a cell of one that holds what another cell of one holds
 	// (aliasResult with a TPath). sharedFieldAliases and resultObjectAliases hand these on to the callers of this function.
 	toldSame map[Loc]map[Loc]struct{}
