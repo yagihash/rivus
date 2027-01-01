@@ -18,6 +18,12 @@ class Q {
   }
 
   O through() => mk();
+
+  // the result is the argument: the cell adds nothing to what the summary says of it
+  O keep(O x) {
+    c = x;
+    return x;
+  }
 }
 
 class N {
@@ -56,6 +62,11 @@ class L {
   final l = <O>[];
   O mk() {
     final x = O();
+    l.add(x);
+    return x;
+  }
+
+  O reg(O x) {
     l.add(x);
     return x;
   }

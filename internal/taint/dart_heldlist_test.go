@@ -22,8 +22,9 @@ func TestDartCaseHeldList(t *testing.T) {
 }
 
 // testDartCaseFC runs the case testdata/dart/cases/<name> from its IR (testdata/ir/dart_<name>.jsonl): the functions of
-// lib/<name>.dart whose name ends in F have a finding, those that end in C none; total is the number of them.
-func testDartCaseFC(t *testing.T, name string, total int) {
+// lib/<name>.dart whose name ends in F have a finding, those that end in C none; total is the number of them. It returns
+// the engine that ran.
+func testDartCaseFC(t *testing.T, name string, total int) *Engine {
 	t.Helper()
 	dir := "../../testdata/dart/cases/" + name
 	f, err := os.Open("../../testdata/ir/dart_" + name + ".jsonl")
@@ -52,7 +53,8 @@ func testDartCaseFC(t *testing.T, name string, total int) {
 	}
 	slices.Sort(want)
 	rules := testutil.Layered(t, nil, dir+"/rules.yaml", dir+"/rules.rules.yaml")
-	res := New(g, ir.NewStreamTexts(prog), sites.Enumerate(ir.MemSource(prog), ir.NewStreamTexts(prog), rules), rules, DefaultOptions()).Run()
+	e := New(g, ir.NewStreamTexts(prog), sites.Enumerate(ir.MemSource(prog), ir.NewStreamTexts(prog), rules), rules, DefaultOptions())
+	res := e.Run()
 	var found []string
 	for _, f := range res.Findings {
 		fn := f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]
@@ -65,4 +67,5 @@ func testDartCaseFC(t *testing.T, name string, total int) {
 	if len(cases) != total || !slices.Equal(found, want) {
 		t.Errorf("%d cases; findings in %v, want %v", len(cases), found, want)
 	}
+	return e
 }
