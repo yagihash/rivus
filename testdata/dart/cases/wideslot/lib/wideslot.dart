@@ -837,3 +837,143 @@ void looseParamCleanC() {
   r.x = It('y', 'x');
   heldClean(r);
 }
+
+dynamic made(String s) => It(s, 'x');
+
+void putInto(Map<String, dynamic> o, dynamic e) {
+  o['a'] = e;
+}
+
+void readTyped(Map<String, It> m) {
+  sink(m['a']!.v);
+}
+
+class Typed {
+  It f = It('y', 'x');
+}
+
+It? top;
+
+void widePutF() {
+  final m = <String, It>{};
+  final Map<String, dynamic> o = m;
+  o['a'] = made(source());
+  sink(m['a']!.v);
+}
+
+void widePutFieldC() {
+  final m = <String, It>{};
+  final Map<String, dynamic> o = m;
+  o['a'] = made(source());
+  sink(m['a']!.note);
+}
+
+void widePutOtherC() {
+  final m = <String, It>{};
+  final other = <String, It>{'a': It('y', 'x')};
+  final Map<String, dynamic> o = m;
+  o['a'] = made(source());
+  sink(other['a']!.v);
+}
+
+void widePutArgF() {
+  final m = <String, It>{};
+  putInto(m, made(source()));
+  sink(m['a']!.v);
+}
+
+void widePutArgFieldC() {
+  final m = <String, It>{};
+  putInto(m, made(source()));
+  sink(m['a']!.note);
+}
+
+void widePutArgOtherC() {
+  final m = <String, It>{};
+  final other = <String, It>{'a': It('y', 'x')};
+  putInto(m, made(source()));
+  sink(other['a']!.v);
+}
+
+void widePutReadArgF() {
+  final m = <String, It>{};
+  putInto(m, made(source()));
+  readTyped(m);
+}
+
+void widePutListF() {
+  final m = <It>[It('y', 'x')];
+  final List<dynamic> o = m;
+  o[0] = made(source());
+  sink(m[0].v);
+}
+
+void widePutListForF() {
+  final m = <It>[];
+  final List<dynamic> o = m;
+  o.add(made(source()));
+  for (final e in m) {
+    sink(e.v);
+  }
+}
+
+void widePutListFirstF() {
+  final m = <It>[];
+  final List<dynamic> o = m;
+  o.add(made(source()));
+  sink(m.first.v);
+}
+
+void widePutFieldSlotF() {
+  final t = Typed();
+  t.f = made(source());
+  sink(t.f.v);
+}
+
+void widePutFieldSlotFieldC() {
+  final t = Typed();
+  t.f = made(source());
+  sink(t.f.note);
+}
+
+void widePutTopF() {
+  top = made(source());
+  sink(top!.v);
+}
+
+void widePutTopFieldC() {
+  top = made(source());
+  sink(top!.note);
+}
+
+void widePutCaptureF() {
+  It? x;
+  void set() {
+    x = made(source());
+  }
+
+  set();
+  sink(x!.v);
+}
+
+void widePutCaptureFieldC() {
+  It? x;
+  void set() {
+    x = made(source());
+  }
+
+  set();
+  sink(x!.note);
+}
+
+void widePutLocalF() {
+  It x = made(source());
+  sink(x.v);
+}
+
+void widePutGenericF() {
+  final m = <String, It>{};
+  final Map<String, dynamic> o = m;
+  o['a'] = made(source());
+  sink(first(m.values.toList()).v);
+}

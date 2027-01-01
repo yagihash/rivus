@@ -1,8 +1,6 @@
 package taint
 
 import (
-	"slices"
-
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -11,9 +9,9 @@ import (
 // static type of what was written. In Dart the type at the read may be another one: an object put in a `Map<String, It>`
 // is read through a `Map<String, dynamic>`, and what `dynamic` put there is read through the narrow view again. A value of
 // no class (dynamic, Object, a type variable without a bound) holds its object in itself, so a read into one takes the
-// object behind the slot as well. A write of one puts it behind the slot too when the function shows that it is a copy of
-// an object; a parameter or a result of no class does not show it (writing every one of those twice costs work at each
-// store of an `Object`), and a typed read does not find it. A typed reference reads as ever.
+// object behind the slot as well, and a write of one puts it behind the slot too, where a typed read finds it: whether it
+// is an object cannot be told from a parameter or a result of no class. A typed reference reads as ever: reading the slot
+// itself would take everything that was put there, objects or not.
 
 // dartSlots reports whether the slots of the function are read in both places (see above).
 func (s *state) dartSlots() bool { return ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart }
@@ -54,24 +52,6 @@ func (s *state) castLocs(v *sg.Value) []Loc {
 	}
 	slots := suffix(s.locs(x.Instr.Args[0]), x.Instr.IR.Field)
 	return append(suffix(slots, "*"), s.pointees(slots)...)
-}
-
-// holdsObject reports whether v is a copy of an object: an upcast to a type of no class leaves the value as it was.
-func holdsObject(v *sg.Value) bool {
-	seen := map[*sg.Value]bool{}
-	var walk func(v *sg.Value) bool
-	walk = func(v *sg.Value) bool {
-		if v == nil || seen[v] {
-			return false
-		}
-		seen[v] = true
-		if pointerLike(v) {
-			return true
-		}
-		in := v.Instr
-		return in != nil && (in.Op == ir.OpCopy || in.Op == sg.OpPhi) && slices.ContainsFunc(in.Args, walk)
-	}
-	return walk(v)
 }
 
 // widenedPointees are the places that writing through v writes besides its own: a value of no class is a copy of what
