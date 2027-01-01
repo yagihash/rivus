@@ -230,6 +230,10 @@ Future<List<P>> waitAll(Iterable<Future<P>> futures) => Future.wait(futures);
 
 Future<P> within(Future<P> f) => f.timeout(const Duration(seconds: 1));
 
+Future<List<P>> waitTwo(Future<P> x, Future<P> y) => Future.wait([x, y]);
+
+Future<List<P>> waitSpread(List<Future<P>> futures) => Future.wait([...futures]);
+
 Future<void> waitDelegatingF() async {
   final l = await Future.wait([Delegating(makeAsync(source()))]);
   sink(l[0].a);
@@ -247,6 +251,16 @@ Future<void> waitInheritingF() async {
 
 Future<void> waitDelegatingThroughF() async {
   final l = await waitAll([Delegating(makeAsync(source()))]);
+  sink(l[0].a);
+}
+
+Future<void> waitDelegatingListedF() async {
+  final l = await waitTwo(Delegating(makeAsync(source())), makeAsync('k'));
+  sink(l[0].a);
+}
+
+Future<void> waitDelegatingSpreadF() async {
+  final l = await waitSpread([Delegating(makeAsync(source()))]);
   sink(l[0].a);
 }
 

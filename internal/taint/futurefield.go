@@ -51,8 +51,9 @@ func passesOnFuture(sym string, from model.Selector) bool {
 	return from.Cell == "[]" || from.Kind == model.SelRecv && strings.HasPrefix(sym, dartFuture+".")
 }
 
-// moveWrappedFutures puts what the sources hold in the fields of a Future of the program to dsts, as a whole. A parameter that is
-// passed on as it is goes whole too: which object it is, only the caller knows.
+// moveWrappedFutures puts what the sources hold in the fields of a Future of the program to dsts, as a whole. What comes from a
+// parameter goes whole too, wherever in the source it was put (an element of a list literal is below "*"): which object it is, only
+// the caller knows.
 func (s *state) moveWrappedFutures(srcs, dsts []Loc, hop func(d Loc) func(found) *why) {
 	c := s.eng.sdkClasses.of(s.eng.prog.IR)
 	if !c.any {
@@ -60,7 +61,7 @@ func (s *state) moveWrappedFutures(srcs, dsts []Loc, hop func(d Loc) func(found)
 	}
 	for _, sl := range srcs {
 		wrapped := slices.DeleteFunc(s.flatten([]Loc{sl}), func(f found) bool {
-			return !(f.Rel == "" && f.E.Kind == Param) && !throughField(f.Rel, c.futureFields)
+			return f.E.Kind != Param && !throughField(f.Rel, c.futureFields)
 		})
 		for _, d := range dsts {
 			s.put(d, wrapped, hop(d))
