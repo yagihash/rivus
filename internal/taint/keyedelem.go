@@ -386,7 +386,7 @@ func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) s
 
 func (e *Engine) keyedElemsOf() *keyedElems {
 	e.keyedOnce.Do(func() {
-		e.keyedEl = findKeyedElems(e.prog.Funcs, e.keyIndexes(), e.prog.IR.CanonType())
+		e.keyedEl = findKeyedElems(e.prog.Funcs, e.keyIndexes(), e.elemCanon())
 		e.fixElemKeys(e.keyedEl)
 	})
 	return e.keyedEl
