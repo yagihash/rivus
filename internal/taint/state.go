@@ -295,6 +295,8 @@ type state struct {
 	findings     map[findingKey]*rawFinding
 	sinkReaches  map[sinkKey]*SinkReach
 	uncertain    []*Uncertainty
+	// cutsSaid are the notes of funcspec_cut.go that uncertain has
+	cutsSaid map[seedCutKey]bool
 	// markChar: the instruction being transferred is a character read: what it puts into a number is a character
 	// (-char-taint). noChar: the call being applied is a model or an unmodelled call: what it puts into a number is
 	// not (a length, a count, a parse of the text), whatever its operands hold.

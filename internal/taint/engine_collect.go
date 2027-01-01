@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -67,6 +68,10 @@ func (e *Engine) collect(st Stats) *Result {
 				continue
 			}
 			key := u.Kind + "|" + u.Symbol + "|" + u.Func + "|" + posKey(u.pos)
+			if strings.HasPrefix(u.Detail, seedCutPrefix) {
+				// apart from the other depth_limit of the call (candidate_limit)
+				key += "|" + seedCutPrefix
+			}
 			if u.Kind == KindFuncValueIntoDependency || u.Detail == capDroppedDetail || u.Detail == capWrittenDetail || u.Detail == dartDroppedDetail {
 				// one for each function of the dependency (the places are many: a generated message registers its fields with
 				// the same few functions): the first place is the note, and the detail says how many there are. The note
