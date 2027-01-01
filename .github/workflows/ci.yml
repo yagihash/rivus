@@ -46,7 +46,7 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/rivus" ./cmd/rivus
           status=0
-          "$RUNNER_TEMP/rivus" analyze -rules testdata/dogfood/rules.yaml -dep-depth 1 -timeout 30m -pass-stats -format json ./... > "$RUNNER_TEMP/out.json" || status=$?
+          "$RUNNER_TEMP/rivus" analyze -rules testdata/dogfood/rules.yaml -dep-depth 1 -timeout 30m -pass-stats ./... > "$RUNNER_TEMP/out.json" || status=$?
           echo "exit $status"
           jq -e '.stats | {summary_elems, adds_total, functions}' "$RUNNER_TEMP/out.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
