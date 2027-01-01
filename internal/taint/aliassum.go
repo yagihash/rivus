@@ -535,7 +535,7 @@ func ofParamElement(l Loc) bool {
 
 // heldBehindElem are the places that a write at l is also at because l goes through the pointer in a cell of an element
 // (`/ents/[0]/node/*/…`, what a callee says of a write through what it read out of the element): the objects that the function
-// knows were put there (ifaceHeld; of a cell that cannot hold an interface value, appendedHeld only). Go only.
+// knows were put there (ifaceHeld; of a cell that cannot hold an interface value, without its own pointees). Go only.
 func (s *state) heldBehindElem(l Loc) []Loc {
 	if !s.isGo {
 		return nil
@@ -547,13 +547,14 @@ func (s *state) heldBehindElem(l Loc) []Loc {
 		}
 		cell := Loc{l.Root, l.Path[:i]}
 		slots := s.throughPointers([]Loc{cell})
-		// what a pointer in the cell points to is followed as any other (targetOf), so only an interface value needs it
-		// here; what setters appended is known here only, whatever the cell holds
+		// A pointer of the cell's own is followed as any other (mirror), so only an interface value needs that one here. What
+		// is known through the copies of the cell (a literal, an append, a range) or through what setters appended, mirror does
+		// not follow: it is looked up whatever the cell holds.
 		var held []Loc
 		if s.mayHoldInterface(cell) {
 			held = s.ifaceHeld(slots)
 		} else {
-			held = s.appendedHeld(nil, slots)
+			held = s.appendedHeld(s.copiedPointees(slots), slots)
 		}
 		for _, t := range held {
 			// not cut here: targetOf cuts it, and says that it did (access_path_truncated)

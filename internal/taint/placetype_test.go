@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -59,8 +60,8 @@ func TestMayHoldInterface(t *testing.T) {
 	}
 }
 
-// The same cells at the place that asks: what an interface cell points to is looked up, what a pointer cell points to is
-// left to the ways of any pointer, and what a setter appended is found in either.
+// The same cells at the place that asks: what an interface cell points to is looked up, a pointer cell's own pointee is left
+// to the ways of any pointer, and what only a copy of the cell or a setter says is found in either.
 func TestHeldBehindElemAsksTheCellsType(t *testing.T) {
 	prog := &ir.Program{Types: []ir.TypeInfo{
 		{ID: "p.dir", Fields: []ir.FieldInfo{{Name: "ents", Type: "[]p.ent"}}},
@@ -68,24 +69,31 @@ func TestHeldBehindElemAsksTheCellsType(t *testing.T) {
 	}}
 	root, held := own(&sg.Value{Type: "*p.dir"}), Loc{own(&sg.Value{Type: "*p.file"}), ""}
 	for _, c := range []struct {
-		cell     string
-		appended bool
+		cell, by string
 		want     int
 	}{
-		{"/ents/*/[0]/node", false, 1},
-		{"/ents/*/[0]/node", true, 1},
-		{"/ents/*/[0]/ptr", false, 0},
-		{"/ents/*/[0]/ptr", true, 1},
+		{"/ents/*/[0]/node", "own", 1},
+		{"/ents/*/[0]/node", "append", 1},
+		{"/ents/*/[0]/node", "copy", 1},
+		{"/ents/*/[0]/ptr", "own", 0},
+		{"/ents/*/[0]/ptr", "append", 1},
+		{"/ents/*/[0]/ptr", "copy", 1},
 	} {
 		s := &state{eng: &Engine{prog: &sg.Program{IR: prog}, opts: DefaultOptions()}, fn: &sg.Func{}, isGo: true}
 		cell := Loc{root, c.cell}
-		if c.appended {
-			s.elemHeld = map[Loc][]Loc{cell: {held}}
-		} else {
+		switch c.by {
+		case "own":
 			s.ptrAlias = map[Loc]map[Loc]struct{}{cell: {held: {}}}
+		case "append":
+			s.elemHeld = map[Loc][]Loc{cell: {held}}
+		case "copy": // the element is a copy, said for every element, of a value that holds the pointer
+			from := own(&sg.Value{Type: "p.ent"})
+			field := strings.TrimPrefix(c.cell, "/ents/*/[0]")
+			s.copyOf = map[Loc][]Loc{{root, "/ents/*/[]"}: {{from, ""}}}
+			s.ptrAlias = map[Loc]map[Loc]struct{}{{from, field}: {held: {}}}
 		}
 		if got := s.heldBehindElem(Loc{root, c.cell + "/*/x"}); len(got) != c.want {
-			t.Errorf("heldBehindElem below %s (appended %v) = %v, want %d places", c.cell, c.appended, got, c.want)
+			t.Errorf("heldBehindElem below %s (by %s) = %v, want %d places", c.cell, c.by, got, c.want)
 		}
 	}
 }

@@ -198,3 +198,36 @@ func PointerInAValue() {
 	s.set(lib.Source())   // @source(slot)
 	lib.Sink(f.mt.m["k"]) // @sink(slot)
 }
+
+// A pointer field of an element that is a copy: of a literal, of what an append was given, or filled in a range. Only the
+// copy says what the field points to.
+type tag struct{ v string }
+type tagged struct{ p *tag }
+type tags struct{ ents []tagged }
+
+func (t *tags) set(v string) { t.ents[0].p.v = v }
+
+func TaggedLiteral() {
+	i := &tag{}
+	t := &tags{ents: []tagged{{i}}}
+	t.set(lib.Source()) // @source(taglit)
+	lib.Sink(i.v)       // @sink(taglit)
+}
+
+func TaggedAppended() {
+	i := &tag{}
+	t := &tags{}
+	t.ents = append(t.ents, tagged{i})
+	t.set(lib.Source()) // @source(tagapp)
+	lib.Sink(i.v)       // @sink(tagapp)
+}
+
+func TaggedInRange() {
+	i := &tag{}
+	t := &tags{ents: make([]tagged, 2)}
+	for k := range t.ents {
+		t.ents[k].p = i
+	}
+	t.set(lib.Source()) // @source(tagrange)
+	lib.Sink(i.v)       // @sink(tagrange)
+}

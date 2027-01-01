@@ -400,6 +400,21 @@ func (s *state) pointees(slots []Loc) []Loc {
 	return out
 }
 
+// copiedPointees are the pointees of the slots that only the copies of their cells say (heldCopyPointees): pointees without
+// what ptrAlias says of a slot itself.
+func (s *state) copiedPointees(slots []Loc) []Loc {
+	var out []Loc
+	for _, sl := range slots {
+		if s.pastLimit() {
+			break
+		}
+		out = append(out, s.heldCopyPointees(sl)...)
+	}
+	out = distinctLocs(out)
+	sort.Slice(out, func(i, j int) bool { return s.lessLoc(out[i], out[j]) })
+	return out
+}
+
 // mirror are the cells that a write at l is also a write at: the pointee of a pointer that is held on the
 // way (l is "<slot>/*<rest>", and the pointer in <slot> points to t: then t<rest>).
 func (s *state) mirror(l Loc, cutNames []string, ptrCut bool) []Loc {
