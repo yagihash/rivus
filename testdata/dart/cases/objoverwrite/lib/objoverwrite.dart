@@ -524,6 +524,7 @@ void lateEarlyThenLateC() {
 // of a generator, which runs only when it is iterated, overwrite nothing at the call.
 class Timed {
   String v = 'c30';
+  String w = '';
 
   Future<void> twice(String s) async {
     v = 'c20';
@@ -540,6 +541,31 @@ class Timed {
     v = 'c20';
     await Future<void>.delayed(Duration.zero);
     sink(v);
+  }
+
+  Future<void> readLaterN() async {
+    w = 'c40';
+    await Future<void>.delayed(Duration.zero);
+    sink(v);
+  }
+
+  Future<void> readLaterAwaitedN() async {
+    w = 'c40';
+    await Future<void>.delayed(Duration.zero);
+    sink(v);
+  }
+
+  Future<void> readLaterNoWriterC() async {
+    w = 'c40';
+    await Future<void>.delayed(Duration.zero);
+    sink(v);
+  }
+
+  Future<void> readAtOnceC() async {
+    w = 'c40';
+    sink(v);
+    await Future<void>.delayed(Duration.zero);
+    w = 'c41';
   }
 
   Iterable<int> gen(String s) sync* {
@@ -705,4 +731,103 @@ void twiceThroughWrapperN() async {
   o.v = 'c10';
   await Future<void>.delayed(Duration.zero);
   sink(o.v);
+}
+
+// A `yield` of an `async*` body waits as an `await` does, so what an unawaited call writes late is read after it. A `sync*`
+// body handles no event at its `yield`.
+Stream<int> yieldN() async* {
+  final o = Timed();
+  o.later(source());
+  o.v = 'c10';
+  yield 1;
+  sink(o.v);
+}
+
+Stream<int> yieldStarN() async* {
+  final o = Timed();
+  o.later(source());
+  o.v = 'c10';
+  yield* const Stream<int>.empty();
+  sink(o.v);
+}
+
+// a `yield*` of a value of no known type makes no iteration call: only the suspension says that other code ran
+Stream<int> yieldStarDynamicN(dynamic events) async* {
+  final o = Timed();
+  o.later(source());
+  o.v = 'c10';
+  yield* events;
+  sink(o.v);
+}
+
+Stream<int> yieldInAwaitForN(Stream<int> events) async* {
+  final o = Timed();
+  o.later(source());
+  await for (final e in events) {
+    o.v = 'c10';
+    yield e;
+    sink(o.v);
+  }
+}
+
+Stream<int> yieldStarNoLateC(dynamic events) async* {
+  final o = Timed();
+  o.v = source();
+  o.v = 'c10';
+  yield* events;
+  sink(o.v);
+}
+
+Stream<int> yieldNoLateC() async* {
+  final o = Timed();
+  o.v = source();
+  o.v = 'c10';
+  yield 1;
+  sink(o.v);
+}
+
+Stream<int> yieldAfterAwaitedC() async* {
+  final o = Timed();
+  await o.later(source());
+  o.v = 'c10';
+  yield 1;
+  sink(o.v);
+}
+
+Iterable<int> syncYieldC() sync* {
+  final o = Timed();
+  o.later(source());
+  o.v = 'c10';
+  yield 1;
+  sink(o.v);
+}
+
+// A call that reads after it has suspended reads what an earlier unawaited call writes in the meantime. Each reader writes
+// `w` first: only then does the object given to it stay the caller's own.
+void startReadLater() {
+  final o = Timed();
+  o.twice(source());
+  o.v = 'c10';
+  o.readLaterN();
+}
+
+void startReadLaterAwaited() async {
+  final o = Timed();
+  o.twice(source());
+  o.v = 'c10';
+  await o.readLaterAwaitedN();
+}
+
+void startReadLaterNoWriter() async {
+  final o = Timed();
+  await o.twice(source());
+  o.v = 'c10';
+  o.readLaterNoWriterC();
+}
+
+void startReadAtOnce() {
+  final o = Timed();
+  o.twice(source());
+  o.v = 'c10';
+  o.readAtOnceC();
 }

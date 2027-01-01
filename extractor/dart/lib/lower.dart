@@ -7,7 +7,8 @@
 //    for the exception and one for the continuation;
 //  - `finally` is copied once for every way out of the try;
 //  - an `await` ends the block with an ordinary edge (suspension is not flow), and the block says that the function
-//    suspends there (suspend): a call that is not awaited has not run what follows;
+//    suspends there (suspend): a call that is not awaited has not run what follows. A `yield` of an `async*` body
+//    suspends in the same way;
 //  - `&&`, `||`, `?:`, `??` are control flow, joined in a local;
 //  - string interpolation is a chain of concatenations of the constant parts
 //    and the expressions;
@@ -81,6 +82,7 @@ class FnLower {
   final caught = <int>[]; // the exceptions of the catch clauses we are in
   int? cascade; // the value a cascade section works on
   int? generated; // the collection a generator (sync*, async*) yields into
+  bool asyncGenerator = false; // an `async*` body
   Blk? cur;
   Instr? _lastCall;
   // The calls of a `d.m(x)` on a `dynamic` that meet in [result] (_either): `await` of it belongs to each of them.
@@ -231,6 +233,7 @@ class FnLower {
       out.locals[g] = Local('', '', 'container');
       emit('alloc', dsts: [g], at: at, more: {'type': 'generated', 'class': 'container'});
       generated = g;
+      asyncGenerator = body.isAsynchronous;
     }
     if (body is BlockFunctionBody) {
       stmt(body.block);
@@ -510,15 +513,22 @@ class FnLower {
 
   void _yield(int v, YieldStatement s) {
     // The value goes into the result of the generator, where whoever reads
-    // the stream or the iterable finds it; then the function is suspended.
+    // the stream or the iterable finds it; then the function gives control back.
     final g = generated;
     if (g != null) {
       final i = constant('int', '0', null, pos(s));
       emit('index_store', args: [g, i, v], at: pos(s));
     }
-    final next = newBlock();
-    jump(next);
-    cur = next;
+    // An `async*` body waits at a `yield` as at an `await`: a call that it did not await goes on meanwhile. A `sync*` body
+    // handles no event at a `yield` (its consumer asks for the next value); a consumer that awaits between two values is not
+    // seen from here.
+    if (asyncGenerator) {
+      suspend();
+    } else {
+      final next = newBlock();
+      jump(next);
+      cur = next;
+    }
   }
 
   Set<String> _takeLabels() {
