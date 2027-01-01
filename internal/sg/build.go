@@ -692,7 +692,7 @@ type infoKey struct {
 	operator, field, global, path, env, reason string
 	fn                                         ir.FuncID
 	view, folded, keyed, charRead, goStmt      bool
-	deferStmt, generated, await                bool
+	deferStmt, generated, await, notNil        bool
 	elem, uncalled                             int
 }
 
@@ -710,6 +710,7 @@ func (p *Program) infoOf(in *ir.Instr) *InstrInfo {
 		k.env = string(in.Type)
 	}
 	k.generated = in.Op == ir.OpAlloc && in.Type == "generated"
+	k.notNil = in.Op == ir.OpGlobalLoad && in.Const != nil
 	if len(in.Path) > 0 {
 		var sb strings.Builder
 		for _, st := range in.Path {
@@ -724,7 +725,7 @@ func (p *Program) infoOf(in *ir.Instr) *InstrInfo {
 		return info
 	}
 	info := &InstrInfo{Operator: in.Operator, Field: in.Field, Global: in.Global, Path: in.Path, Func: in.Func,
-		View: in.View, Folded: in.Folded, Keyed: in.Keyed, CharRead: in.CharRead, Elem: k.elem, Go: in.Go, Defer: in.Defer, Await: in.Await, Reason: in.Reason, Env: k.env, Generated: k.generated, Uncalled: in.Uncalled}
+		View: in.View, Folded: in.Folded, Keyed: in.Keyed, CharRead: in.CharRead, Elem: k.elem, Go: in.Go, Defer: in.Defer, Await: in.Await, Reason: in.Reason, Env: k.env, Generated: k.generated, Uncalled: in.Uncalled, NotNil: k.notNil}
 	if p.infos == nil {
 		p.infos = map[infoKey]*InstrInfo{}
 	}

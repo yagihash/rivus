@@ -18,6 +18,7 @@ import 'package:analyzer/dart/ast/ast.dart' hide Block;
 import 'package:analyzer/dart/ast/ast.dart' as ast show Block;
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 
@@ -262,7 +263,11 @@ class FnLower {
   /// The default of an optional parameter, when it is a bool, an int or a string; null for none and for another value.
   static Map<String, String>? _defaultOf(Object key) {
     if (key is! FormalParameterElement || !key.hasDefaultValue) return null;
-    final v = key.computeConstantValue();
+    return _literalOf(key.computeConstantValue());
+  }
+
+  /// The constant as the IR writes it, when it is a bool, an int or a string; null for none and for another value.
+  static Map<String, String>? _literalOf(DartObject? v) {
     if (v == null) return null;
     final b = v.toBoolValue();
     if (b != null) return {'kind': 'bool', 'value': '$b'};
