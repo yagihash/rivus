@@ -303,6 +303,9 @@ func validateTerm(f *Func, b Block, where string, local func(LocalID, string) er
 		return n
 	}
 	t := b.Term
+	if t.Suspends && t.Kind != TermJump {
+		return fmt.Errorf("%s: suspends on a %s: only a jump suspends", where, t.Kind)
+	}
 	switch t.Kind {
 	case TermJump:
 		if n := count(EdgeNormal, EdgeBack); n != 1 {

@@ -74,7 +74,7 @@ void loopTagF() {
 }
 
 // The closures of a list that a function calls one after the other (runList of stages.dart).
-void listNameKnownC() {
+void listNameC() {
   sink(runList([markNameStage(source())], Rec('a', 'b')).tag);
 }
 

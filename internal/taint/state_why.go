@@ -55,7 +55,7 @@ type whyRare struct {
 	model *ModelRef
 	// keepsShape: the model of this hop moved what it read to the same places below its destination (a flow with same_shape):
 	// the hop is a plain copy for flatCauseOf, not the collection into one cell that a model is. A hop without a model has it
-	// when it is a capture by a closure that only reads fields of what it captured (capfields.go)
+	// when it is a capture by a closure that only reads fields of what it captured or hands it to calls that do no more (capfields.go), or the copy of unmodeledKeepPath
 	keepsShape bool
 	// aliasTold: the pointer_alias note of this hop only tells the reader of a path, and flatCauseOf does not read it
 	// (withToldAliasNote)

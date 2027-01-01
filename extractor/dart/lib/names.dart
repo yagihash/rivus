@@ -80,6 +80,12 @@ String typeId(DartType? t) {
 bool isFuture(DartType? t) =>
     t is InterfaceType && libraryUri(t.element) == 'dart:async' && (_name(t.element) == 'Future' || _name(t.element) == 'FutureOr');
 
+/// Whether a value of [t] may be an object that [t] names no class of: `dynamic`, `Object`, a `Future` or a `FutureOr`,
+/// and a type variable bounded by one of them or not bounded ([typeId] is its bound's). An element that is read into a
+/// local has to keep such a type, which is what the engine's `noClass` reads to look for an object behind the slot.
+bool mayHideObject(DartType? t) =>
+    const {'dynamic', 'dart:core#Object', 'dart:async#Future', 'dart:async#FutureOr'}.contains(typeId(t));
+
 /// How the engine sees a type: a value that stands for itself, or one that
 /// refers to storage (an object, a collection).
 String typeClass(DartType? t) {

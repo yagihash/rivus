@@ -12,6 +12,10 @@ package taint
 // as data is (copies, φ, fields, containers, the results and the arguments of calls), and the summary of a function
 // that returns the closure or is given it says what is at these steps.
 //
+// A closure value that does not leave the function that makes it (sg.Instr.Escapes) and that only calls which bind the
+// captured values reach (coveredByCalls) is the exception: its cell is never read, so nothing is copied into it. The copy
+// is all the content of every captured value, again for every such closure of the function.
+//
 // A call of a function value that reaches the closure with no binding of its own (CandidateBindings, the closure called
 // where it is made) binds the captured values to these steps of the called value (capBindings): what the closure reads
 // of them is read from there, and what it writes to them is written there. The step names the closure, so a value that
@@ -196,13 +200,16 @@ func (s *state) seedCaptures(in *sg.Instr) {
 	}
 	dst := Loc{own(in.Dsts[0]), ""}
 	s.seedFunc(Loc{dst.Root, pathJoin("", capBase(s.nameOfClosure(fn)))}, fn.ID, in.Pos, "closure: what it captured")
+	if !in.Escapes && s.coveredByCalls(in, fn) {
+		return // the cell is never read
+	}
 	for i, a := range in.Args {
 		if a == nil || !s.capCarried(in, fn, i) {
 			continue
 		}
 		to := []Loc{capSlot(dst, s.nameOfClosure(fn), i)}
 		if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo && s.capturesOnlyFields(in, fn, i) {
-			s.copyLocsKeepingShape(s.locs(a), to, "closure capture", in)
+			s.copyLocsKeepingShape(s.locs(a), to, "closure capture", in, nil)
 		} else {
 			s.copyLocs(s.locs(a), to, "closure capture", in)
 		}
