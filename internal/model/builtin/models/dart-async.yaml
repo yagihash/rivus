@@ -279,6 +279,7 @@ entries:
       moves:
         - from: recv
           to: result
+          same_shape: true
       calls:
         - function_at: arg0
           return_to: result0
@@ -288,20 +289,22 @@ entries:
       moves:
         - from: recv
           to: result
+          same_shape: true
       calls:
         - function_at: arg0
     - function: dart:async#Future.timeout
       moves:
         - from: recv
           to: result
+          same_shape: true
         - from: args
           to: result
+    # Each element of the list that comes out is what one future of the list that goes in gave: element by element, fields apart.
     - function: dart:async#Future.wait
       moves:
-        - from: recv
-          to: result
-        - from: args
-          to: result
+        - from: arg0[]
+          to: result[]
+          same_shape: true
     - function: dart:async#Future.any
       moves:
         - from: recv

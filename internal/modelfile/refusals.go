@@ -65,7 +65,7 @@ var refusalTexts = [model.NumRefusalKinds]func(r *model.Refusal) string{
 	},
 	model.RefusedErrorOperandsSource:      fixed("error_operands goes with a plain flow from args"),
 	model.RefusedErrorOperandsWithoutPart: fixed(fmt.Sprintf("error_operands %q goes with a named part of the destination", model.ErrorOperandsParts)),
-	model.RefusedSameShape:                fixed("same_shape goes with the whole result or the whole of an argument, and not with keep_shape, alias or channel"),
+	model.RefusedSameShape:                fixed("same_shape goes with the whole result or the whole of an argument, or with `[]` of both the source and a result (`arg0[] -> result[]`), and not with keep_shape, alias or channel"),
 	model.RefusedSameShapeIfTarget:        fixed("same_shape_if_target goes with the whole of an argument, and not with same_shape, keep_shape, alias or channel"),
 	model.RefusedIntoHeld:                 fixed("into_held goes with the whole of one argument (to: argN, not a cell, content, part or field of it), and not with keep_shape, same_shape, same_shape_if_target, alias or channel"),
 	model.RefusedThroughPointerAlone:      fixed("through_pointer goes with keep_shape"),
