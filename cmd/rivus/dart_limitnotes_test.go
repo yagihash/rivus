@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -150,31 +151,90 @@ void over() {
 	}
 }
 
-// maxSpecSeeds: a function is summarised again for up to 64 function values that one call gives it.
+// maxSpecSeeds: a function is summarised again for up to 64 function values that one call gives it, and the call that
+// gives more says so.
 func TestDartLimitNoteSpecSeeds(t *testing.T) {
 	t.Parallel()
-	for _, n := range []int{64, 65} {
-		var fields, params, args strings.Builder
+	const head = `
+typedef H = void Function(String);
+class R {
+  final List<H> hs = [];
+  void add(H h) { hs.add(h); }
+  void run(String v) { for (final h in hs) { h(v); } }
+}
+`
+	// n function values in one list: one that sinks and n-1 that do nothing
+	adds := func(n int) string { return "r.add((s) => sink(s)); " + strings.Repeat("r.add((s) {}); ", n-1) }
+	direct := func(n int) string {
+		return head + "void top() { final r = R(); " + adds(n) + "r.run(source()); }\n"
+	}
+	// n middlewares, each wrapping the next
+	chain := func(n int) string {
+		var decls, wraps strings.Builder
 		for i := range n {
-			fmt.Fprintf(&fields, "  final void Function(String) f%d;\n", i)
-			fmt.Fprintf(&params, "this.f%d, ", i)
-			if i > 0 {
-				args.WriteString(", (s) => nop(s)")
+			fmt.Fprintf(&decls, "H m%d(H next) => (s) => next(s);\n", i)
+			fmt.Fprintf(&wraps, "h = m%d(h); ", i)
+		}
+		return head + decls.String() + "class S { final H h; S(this.h); void run(String v) { h(v); } }\n" +
+			"void top() { H h = (s) => sink(s); " + wraps.String() + "S(h).run(source()); }\n"
+	}
+	// drive is given half of them and adds the other half: the call that gives too many is inside the analysis of drive
+	// with the function values that top gives it
+	inner := func(n int) string {
+		return head + "void drive(R r, String v) { " + strings.Repeat("r.add((s) {}); ", n) + "r.run(v); }\n" +
+			"void top() { final r = R(); " + adds(n) + "drive(r, source()); }\n"
+	}
+	// the call of run also has more candidates than rivus keeps for its first parameter
+	both := head + "void run(H f, R r, String v) { f(v); r.run(v); }\n"
+	for i := range 40 {
+		both += fmt.Sprintf("void c%d() => run((s) {}, R(), 'a');\n", i)
+	}
+	both += "void top() { final r = R(); " + adds(70) + "run((s) {}, r, source()); }\n"
+
+	const prefix = "func_value_limit: "
+	// at is the function of the call that says it
+	said := func(r limitReport, at, start string) bool {
+		for _, u := range r.Uncertainties {
+			if u.Kind == "depth_limit" && strings.HasPrefix(u.Detail, start) && strings.HasSuffix(u.Func, "#"+at) {
+				return true
 			}
 		}
-		r := dartLimitAnalyze(t, "void nop(String s) {}\nclass H {\n"+fields.String()+"  H("+params.String()+");\n}\n"+
-			"void apply(H h, String x) => (h.f0)(x);\nvoid top() {\n  apply(H((s) => sink(s)"+args.String()+"), source());\n}\n")
-		if n <= 64 {
-			if !dartFound(r, "top") {
-				t.Errorf("%d function values: no flow", n)
+		return false
+	}
+	for _, c := range []struct {
+		name, src string
+		at        string // "": no note
+		found     bool
+	}{
+		{"64 values", direct(64), "", true},
+		{"65 values", direct(65), "top", false},
+		{"3 middlewares", chain(3), "", true},
+		{"70 middlewares", chain(70), "top", false},
+		{"inner, under", inner(3), "", true},
+		{"inner, over", inner(40), "drive", false},
+		{"with candidate_limit", both, "top", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := dartLimitAnalyze(t, c.src, "-workers", "1")
+			if got := dartFound(r, "top"); got != c.found {
+				t.Errorf("found %v, want %v", got, c.found)
 			}
-			continue
-		}
-		if dartFound(r, "top") {
-			t.Errorf("%d function values: the limit did not drop the flow", n)
-		}
-		if !r.noted("unresolved_callee", "", "which function it is is not known") {
-			t.Errorf("%d function values: no note: %+v", n, r.Uncertainties)
-		}
+			if c.at == "" {
+				if r.noted("depth_limit", "", prefix) {
+					t.Errorf("a note under the limit: %+v", r.Uncertainties)
+				}
+				return
+			}
+			if !said(r, c.at, prefix) {
+				t.Errorf("no note in %s: %+v", c.at, r.Uncertainties)
+			}
+			if c.name == "with candidate_limit" && !said(r, c.at, "candidate_limit: what is passed") {
+				t.Errorf("the note took the place of candidate_limit: %+v", r.Uncertainties)
+			}
+			if many := dartLimitAnalyze(t, c.src, "-workers", "4"); !reflect.DeepEqual(r.Uncertainties, many.Uncertainties) {
+				t.Errorf("with 4 workers: %+v\nwith 1: %+v", many.Uncertainties, r.Uncertainties)
+			}
+		})
 	}
 }

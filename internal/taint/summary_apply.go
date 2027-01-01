@@ -63,7 +63,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		s.unmodeled(cc, s.newNote(cc.in, KindUnresolvedCallee, "the arguments do not match the parameters of "+s.eng.funcID(fn), cc.sym))
 		return
 	}
-	sum = s.specSummary(fn, sum, argv)
+	sum = s.specSummary(cc.in, fn, sum, argv)
 	desc := "call " + s.eng.funcID(fn)
 	info := s.callInfoOf(cc, fn, argv)
 	// Within one application the same symbolic element is expanded many
