@@ -1,0 +1,13 @@
+model: internal/probe/trust
+language: go
+entries:
+  - function: example.com/trust.Set
+    moves: [{from: arg2, to: arg0}]
+  - function: example.com/trust.Keep
+    moves: [{from: arg0, to: result}]
+  - function: example.com/trust.Give
+    moves: none
+  - function: example.com/trust.Pick
+    moves: none
+  - function: example.com/trust.Show
+    moves: none

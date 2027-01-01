@@ -52,7 +52,10 @@ type FuncReport struct {
 	// Another cut in the same run (the time of one function) is not told apart.
 	CutBy Outcome `json:",omitempty"`
 	// NoRow says that no row names the function: its flows are counted apart from those that a row leaves out.
-	NoRow   bool
+	NoRow bool
+	// Trusted is set when the function was compared trusting the rows of its callees, because a limit cut the comparison
+	// that read their bodies (trust.go).
+	Trusted *Trust `json:",omitempty"`
 	Entries []Entry
 }
 

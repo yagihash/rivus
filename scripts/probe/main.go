@@ -6,6 +6,9 @@
 //
 //	go run ./scripts/probe -dir ../project -bundled std
 //
+// The functions that a limit cut are then compared in a second process, with limits of its own, trusting the rows of
+// what they call (probe.Trust); what that finds is printed and counted apart.
+//
 // The packages of -pkg have to be among what -load reaches, in the module of -dir: run it in a project that imports the
 // library. A package that -load itself names is analysed as the project's own code, which follows calls deeper than in a
 // dependency.
@@ -66,7 +69,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	fs.Var((*list)(&cfg.Bundled), "bundled", `compare the rows of a shipped model file, or of "std" or "packs" (repeatable; package by package)`)
 	rows := fs.Bool("rows", false, "compare the functions that the rows of -rules name, package by package")
 	fs.DurationVar(&cfg.FuncTimeout, "func-timeout", time.Minute, "the time for one function")
-	fs.DurationVar(&lim.Package, "package-timeout", 2*time.Minute, "with -bundled or -rows, the time for one package")
+	fs.DurationVar(&lim.Package, "package-timeout", 2*time.Minute, "with -bundled or -rows, the time for one process of a package")
 	memory := fs.Uint64("max-memory", 4096, "with -bundled or -rows, the memory of the process of one package in MiB (0: no limit)")
 	matches := fs.Bool("matches", false, "print the flows that agree too")
 	jsonFile := fs.String("json", "", "with -bundled or -rows, write the report of each package to this file as one JSON line")
@@ -150,6 +153,9 @@ func printFuncs(out io.Writer, funcs []probe.FuncReport, matches bool, counts ma
 		if f.Why != "" {
 			why = " (" + f.Why + ")"
 		}
+		if f.Trusted != nil {
+			fmt.Fprintf(out, "%s: compared trusting the rows of callees: %s\n", f.Symbol, trustedRows(f.Trusted.Rows))
+		}
 		for _, e := range f.Entries {
 			counts[e.Verdict]++
 			if matches || e.Verdict != probe.Match {
@@ -159,6 +165,9 @@ func printFuncs(out io.Writer, funcs []probe.FuncReport, matches bool, counts ma
 				}
 				if e.FieldsOnly {
 					mark += " (the rows say a field only)"
+				}
+				if f.Trusted != nil {
+					mark += " (trusting callee rows)"
 				}
 				if f.NoRow {
 					mark += " (no row)"
@@ -175,9 +184,28 @@ func printFuncs(out io.Writer, funcs []probe.FuncReport, matches bool, counts ma
 	}
 }
 
+// trustedRows lists the rows that were trusted, each with what its own comparison found.
+func trustedRows(rows []probe.TrustedRow) string {
+	var out []string
+	for _, r := range rows {
+		s := string(r.Result)
+		if len(r.Flows) > 0 {
+			s += ": " + strings.Join(r.Flows, ", ")
+		}
+		if r.Trusting {
+			s += "; itself trusting callee rows"
+		}
+		out = append(out, r.Symbol+" ("+s+")")
+	}
+	return orNothing(strings.Join(out, "; "))
+}
+
 func printPackage(out io.Writer, r probe.PackageReport, matches bool) {
 	switch r.Outcome {
 	case probe.Done:
+		if r.CutFirst != "" {
+			fmt.Fprintf(out, "%s: cut by the %s reading the bodies, compared trusting the rows of callees\n", r.Package, r.CutFirst)
+		}
 		printFuncs(out, r.Report.Funcs, matches, map[probe.Verdict]int{})
 		for _, s := range r.Report.NoBody {
 			fmt.Fprintf(out, "%s: no body (any built-in row of it stays in the analysis)\n", s)
@@ -194,6 +222,10 @@ func printTally(out io.Writer, reports []probe.PackageReport) error {
 	fmt.Fprintln(out, "flows:")
 	for _, v := range []probe.Verdict{probe.Match, probe.NotInRow, probe.NotInBody, probe.CannotConfirm, probe.NumberArg} {
 		fmt.Fprintf(out, "  %s: %d\n", v, t.Flows[v])
+	}
+	fmt.Fprintf(out, "compared trusting the rows of callees: %d functions (their \"not in the row\" is counted above)\n", t.Trusted)
+	for _, v := range []probe.Verdict{probe.Match, probe.NotInBody, probe.CannotConfirm, probe.NumberArg} {
+		fmt.Fprintf(out, "  %s: %d\n", v, t.TrustedFlows[v])
 	}
 	_, err := fmt.Fprintf(out, "functions: cut in a package: %d by time, %d by memory; cut in the analysis: %d; "+
 		"no body: %d; failed: %d; exported with no row: %d\npackages: %d\n",
