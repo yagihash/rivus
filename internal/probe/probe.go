@@ -2,6 +2,7 @@ package probe
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -54,6 +55,11 @@ type Config struct {
 	// Numeric analyses as analyze does with -numeric-taint and compares the NumericFlows of the rows too. The flows that
 	// only -numeric-taint makes, in a body or in a row, are marked (Entry.Numeric).
 	Numeric bool
+	// stopAt is where the analysis stops, which Child sets from the limits of its package.
+	stopAt bounds
+	// tune, when set, changes the options of the run of one batch: tests stop a run with it, not by the clock or the memory
+	// of the machine.
+	tune func(*taint.Options, *sg.Program)
 }
 
 // Report is what was found.
@@ -153,29 +159,80 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	rep.Stats.Build = time.Since(start)
 
 	start = time.Now()
-	analyse := func(numeric bool) *bodies {
+	stop := newMemoryStop(cfg.stopAt.memory)
+	// analyse is one run on the part of the graph of a batch; cut is the limit that stopped it, "" when none did.
+	analyse := func(part *sg.Program, numeric bool) (b *bodies, cut Outcome) {
 		topts := taint.DefaultOptions()
 		topts.TrackUnread = true
 		topts.FuncTimeout = cfg.FuncTimeout
+		if !cfg.stopAt.deadline.IsZero() {
+			// zero is no limit, and what is over is a limit that has passed
+			topts.Timeout = max(time.Until(cfg.stopAt.deadline), time.Nanosecond)
+		}
+		topts.MemoryStop = &stop.flag
 		// as analyze does for Go: it follows one character without -numeric-taint, which follows every number
 		topts.NumericTaint, topts.CharTaint = numeric, !numeric
-		eng := taint.New(graph, texts, st, analysis, topts)
+		end := stop.watch()
+		defer end()
+		if cfg.tune != nil {
+			cfg.tune(&topts, part)
+		}
+		eng := taint.New(part, texts, st, analysis, topts)
 		eng.SetLoadErrors(prog.LoadErrors)
-		eng.Run()
-		return &bodies{eng: eng, graph: graph, sites: st, vars: vars}
+		res := eng.Run()
+		switch {
+		case res.Stats.MemoryStopped:
+			cut = OutOfMemory
+		case res.Stats.TimedOut || res.Stats.RunTimeouts > 0:
+			cut = OutOfTime
+		}
+		unfinished := map[string]bool{}
+		for _, f := range res.Unfinished {
+			unfinished[f.Func] = true
+		}
+		return &bodies{eng: eng, graph: part, sites: st, vars: vars, unfinished: unfinished}, cut
 	}
-	b := analyse(cfg.Numeric)
-	// to tell what -numeric-taint adds to a body (body.beyond)
-	var plain *bodies
-	if cfg.Numeric {
-		plain = analyse(false)
+	reports := map[string]FuncReport{}
+	rep.Summaries = map[string]string{}
+	for _, one := range batchesOf(graph, targets, cfg.Whole) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		part := graph.Subset(one.reach)
+		b, cut := analyse(part, cfg.Numeric)
+		if err := rep.dump(b.eng); err != nil {
+			return nil, err
+		}
+		// to tell what -numeric-taint adds to a body (body.beyond)
+		var plain *bodies
+		if cfg.Numeric {
+			var plainCut Outcome
+			plain, plainCut = analyse(part, false)
+			cut = cmp.Or(cut, plainCut)
+		}
+		for _, t := range one.targets {
+			of := b.of(t)
+			if plain != nil {
+				before := plain.of(t)
+				of.numeric = of.beyond(before)
+				// what the run without the flag did not reach is not a flow that only the flag makes
+				if before.cut && !of.cut {
+					of.why, of.cut = before.why, true
+				}
+			}
+			f := compare(t, rowOf(rows, t, cfg.Numeric), of)
+			if f.Cut {
+				f.CutBy = cut
+			}
+			reports[t.symbol] = f
+		}
 	}
 	rep.Stats.Analyze = time.Since(start)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	rep.Stats.Functions = len(graph.Funcs)
-	if err := rep.dump(b.eng); err != nil {
+	if err := rep.countElems(); err != nil {
 		return nil, err
 	}
 
@@ -191,35 +248,38 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		}
 	}
 	for _, t := range targets {
-		row := rowOf(rows, t, cfg.Numeric)
-		if !row.any {
+		if !rowOf(rows, t, cfg.Numeric).any {
 			rep.Missing = append(rep.Missing, t.symbol)
 		}
-		of := b.of(t)
-		if plain != nil {
-			of.numeric = of.beyond(plain.of(t))
-		}
-		rep.Funcs = append(rep.Funcs, compare(t, row, of))
+		rep.Funcs = append(rep.Funcs, reports[t.symbol])
 	}
 	return rep, nil
 }
 
+// dump adds the summaries of a run to the report. A function that more than one batch reaches is analysed in each, and
+// is counted once.
 func (r *Report) dump(eng *taint.Engine) error {
 	var buf bytes.Buffer
 	if err := eng.WriteSummaryDump(&buf); err != nil {
 		return err
 	}
-	r.Summaries = map[string]string{}
 	for line := range strings.Lines(buf.String()) {
 		id, rest, ok := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
 		if !ok {
 			return fmt.Errorf("probe: unreadable summary line %q", line)
 		}
 		r.Summaries[id] = rest
+	}
+	return nil
+}
+
+// countElems sets Stats.SummaryElems from the summaries.
+func (r *Report) countElems() error {
+	for id, rest := range r.Summaries {
 		elems, _, _ := strings.Cut(strings.TrimPrefix(rest, "elems="), "\t")
 		n, err := strconv.Atoi(elems)
 		if err != nil {
-			return fmt.Errorf("probe: unreadable summary line %q: %w", line, err)
+			return fmt.Errorf("probe: unreadable summary of %s %q: %w", id, rest, err)
 		}
 		r.Stats.SummaryElems += n
 	}

@@ -76,6 +76,8 @@ type bodies struct {
 	graph *sg.Program
 	sites *sites.Result
 	vars  map[string]packageVar
+	// unfinished are the functions that a run which was stopped had not analysed, or not to the end.
+	unfinished map[string]bool
 }
 
 func (b *bodies) of(t target) body {
@@ -88,6 +90,8 @@ func (b *bodies) of(t target) body {
 	sum := b.eng.SummaryOf(fn)
 	if sum == nil {
 		out.why = "the function has no summary"
+		// a run that was stopped before it reached the function, or what it calls
+		out.cut = b.incomplete(fn) != ""
 		return out
 	}
 	for i, v := range fn.Params {
@@ -173,7 +177,7 @@ func (b *bodies) incomplete(fn *sg.Func) string {
 	for len(work) > 0 {
 		f := work[len(work)-1]
 		work = work[:len(work)-1]
-		if b.eng.Incomplete(f) {
+		if b.eng.Incomplete(f) || b.unfinished[f.ID] {
 			return f.ID
 		}
 		for _, bl := range f.Blocks {

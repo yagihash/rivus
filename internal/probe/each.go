@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"runtime"
 	"slices"
 	"time"
 )
 
-// Limits bound the analysis of one package.
+// Limits bound the analysis of one package. Its process is ended at them, and the runs of its batches are stopped
+// short of them (job.bounds), so that the targets analysed by then are compared.
 type Limits struct {
 	// Package is the time for one package: its loading and its analysis. Zero: none.
 	Package time.Duration
@@ -49,6 +49,18 @@ type PackageReport struct {
 type job struct {
 	Config Config
 	Memory uint64
+	Time   time.Duration
+}
+
+// bounded is the config of a child that starts at start, with where its analysis stops: short of the limits of its
+// process, which end it with nothing of what it found, so that it has room to write the report.
+func (j job) bounded(start time.Time) Config {
+	c := j.Config
+	c.stopAt.memory = j.Memory / 4 * 3
+	if j.Time > 0 {
+		c.stopAt.deadline = start.Add(j.Time / 8 * 7)
+	}
+	return c
 }
 
 // Each probes the functions that the rows of cfg.Bundled and cfg.RuleFiles name, package by package, each in a process
@@ -87,7 +99,7 @@ func Each(ctx context.Context, cfg Config, lim Limits, command []string, done fu
 			// a built-in of the language (`(error).Error`) is of no package and has no body
 			r.Outcome, r.Report = Done, &Report{NoBody: symbols[p]}
 		} else {
-			r.Outcome, r.Report, r.Err = child(ctx, job{one, lim.Memory}, lim.Package, command)
+			r.Outcome, r.Report, r.Err = child(ctx, job{one, lim.Memory, lim.Package}, command)
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -100,10 +112,10 @@ func Each(ctx context.Context, cfg Config, lim Limits, command []string, done fu
 	return out, nil
 }
 
-func child(ctx context.Context, j job, timeout time.Duration, command []string) (Outcome, *Report, string) {
-	if timeout > 0 {
+func child(ctx context.Context, j job, command []string) (Outcome, *Report, string) {
+	if j.Time > 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, timeout)
+		ctx, cancel = context.WithTimeout(ctx, j.Time)
 		defer cancel()
 	}
 	arg, err := json.Marshal(j)
@@ -146,23 +158,22 @@ func (t *tail) Write(p []byte) (int, error) {
 // Child is the process of one package of Each: it probes what arg says and writes the report to standard output. It ends
 // the process when the memory limit is reached.
 func Child(ctx context.Context, arg string) error {
+	start := time.Now()
 	var j job
 	if err := json.Unmarshal([]byte(arg), &j); err != nil {
 		return fmt.Errorf("probe: unreadable job: %w", err)
 	}
 	if j.Memory > 0 {
 		go func() {
-			var m runtime.MemStats
 			for {
-				runtime.ReadMemStats(&m)
-				if m.Sys-m.HeapReleased > j.Memory {
+				if heldMemory() > j.Memory {
 					os.Exit(memoryExit)
 				}
 				time.Sleep(100 * time.Millisecond)
 			}
 		}()
 	}
-	r, err := Run(ctx, j.Config)
+	r, err := Run(ctx, j.bounded(start))
 	if err != nil {
 		return err
 	}
