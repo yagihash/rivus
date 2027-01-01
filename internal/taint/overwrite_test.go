@@ -47,4 +47,5 @@ var wantOverwrite = []string{
 	"LoopPrevF",
 	"RetSelfLastF", "RetSelfWrittenAfterF", "RetSelfOrOtherF", "RetSelfMaybeF", "RetSelfPartF", "RetSelfGoF", "RetSelfKeptF", "RetSelfBranchF",
 	"RetSelfTwoImplF", "RetSelfModeledF", "RetSelfEitherF",
+	"RetSelfOwnOrOtherF", "RetSelfOwnOrNilF", "RetSelfOwnBranchF", "RetSelfOwnLoopF", "retSelfOwnThroughF", "show", "RetSelfOwnGoF", "RetSelfOwnSpawnF",
 }

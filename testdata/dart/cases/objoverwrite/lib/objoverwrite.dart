@@ -831,3 +831,152 @@ void startReadAtOnce() {
   o.v = 'c10';
   o.readAtOnceC();
 }
+
+// A method that returns `this` keeps it to itself even when it overwrites nothing of it: the result is the receiver.
+class Reg {
+  String v = 'c30';
+  List<String>? names;
+  Reg add(String n) {
+    names?.add(n);
+    return this;
+  }
+
+  Reg setV(String s) {
+    v = s;
+    return this;
+  }
+
+  Reg addOrNew(String n) {
+    names?.add(n);
+    if (d()) return Reg();
+    return this;
+  }
+
+  Reg? addOrNull() {
+    if (d()) return null;
+    return this;
+  }
+
+  Reg showN() {
+    sink(v);
+    return this;
+  }
+
+  Reg spawn() {
+    Future(() => v = source());
+    return this;
+  }
+}
+
+class Over {
+  String v = 'c30';
+  Over add(String n) => this;
+}
+
+class OverSub extends Over {
+  @override
+  Over add(String n) => Over();
+}
+
+void retSelfOwnC() {
+  final r = Reg();
+  r.v = source();
+  final q = r.add('n');
+  q.v = 'c10';
+  sink(r.v);
+}
+
+void retSelfOwnChainC() {
+  final r = Reg();
+  final q = r.setV(source()).add('n');
+  q.setV('c10');
+  sink(q.v);
+}
+
+void retSelfOwnCascadeC() {
+  final r = Reg()..v = source();
+  r.add('n').v = 'c10';
+  sink(r.v);
+}
+
+void retSelfOwnAcrossStoreC(String s) {
+  final r = Reg();
+  r.v = s;
+  r.add('n').v = 'c10';
+  sink(r.v);
+}
+
+void retSelfOwnAcrossStart() {
+  retSelfOwnAcrossStoreC(source());
+}
+
+// the value is stored through the receiver after the result is taken, and read through the result
+void retSelfOwnKeptAcrossN(String s) {
+  final r = Reg();
+  final q = r.add('n');
+  r.v = s;
+  sink(q.v);
+}
+
+void retSelfOwnKeptAcrossStart() {
+  retSelfOwnKeptAcrossN(source());
+}
+
+void retSelfOwnOrNewN() {
+  final r = Reg();
+  r.v = source();
+  r.addOrNew('n').v = 'c10';
+  sink(r.v);
+}
+
+void retSelfOwnOrNullN() {
+  final r = Reg();
+  r.v = source();
+  r.addOrNull()?.v = 'c10';
+  sink(r.v);
+}
+
+void retSelfOwnOverrideN() {
+  final Over r = d() ? OverSub() : Over();
+  r.v = source();
+  r.add('n').v = 'c10';
+  sink(r.v);
+}
+
+void retSelfOwnSubN() {
+  final Over r = OverSub();
+  r.v = source();
+  r.add('n').v = 'c10';
+  sink(r.v);
+}
+
+void retSelfOwnLoopN() {
+  Reg? prev;
+  for (var i = 0; i < 3; i++) {
+    final r = Reg();
+    r.v = source();
+    prev ??= r.add('n');
+    prev.v = 'c10';
+    sink(r.v);
+  }
+}
+
+void retSelfOwnThroughN() {
+  final r = Reg();
+  final q = r.add('n');
+  r.v = source();
+  sink(q.v);
+}
+
+void retSelfOwnRead() {
+  final r = Reg();
+  r.v = source();
+  r.showN().v = 'c10';
+}
+
+void retSelfOwnSpawnN() {
+  final r = Reg();
+  final q = r.spawn();
+  q.v = 'c10';
+  sink(r.v);
+}

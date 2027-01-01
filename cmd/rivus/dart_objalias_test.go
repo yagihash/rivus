@@ -84,7 +84,7 @@ func TestDartObjectsHeldInOtherObjectsAreTheSameObject(t *testing.T) {
 			}
 		}
 		// the places that elemPointees and retAliasLocs add are approximations of a pointer: a flow through them is not told as exact
-		for _, n := range []string{"elemLoadF", "retAliasF"} {
+		for _, n := range []string{"elemLoadF", "retAliasF", "retPassF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			} else if !aliased[n] {
