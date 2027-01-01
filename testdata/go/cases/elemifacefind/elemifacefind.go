@@ -115,3 +115,30 @@ func Copy() {
 	lib.Sink(d.ents[0].node.meta().m["k"]) // @sink(none)
 	lib.Sink(d.find("a").meta().m["k"])    // @sink(none)
 }
+
+type mount struct {
+	p string
+	d *dir
+}
+
+type table struct{ ms []mount }
+
+func (t *table) mountAt(p string) *mount {
+	for i := range t.ms {
+		if t.ms[i].p == p {
+			return &t.ms[i]
+		}
+	}
+	return nil
+}
+
+// A method of the interface value is reached through the address of an element that another function returned.
+func ElementAddress() {
+	d := &dir{ents: []ent{{"a", newFile()}}}
+	other := &dir{ents: []ent{{"a", newFile()}}}
+	t := &table{[]mount{{"/", d}}}
+	t.mountAt("/").d.findIdx("a").meta().set("k", lib.Source()) // @source(elemaddr)
+	lib.Sink(t.mountAt("/").d.findIdx("a").meta().m["k"])       // @sink(elemaddr)
+	lib.Sink(d.findIdx("a").meta().m["k"])                      // @sink(elemaddr)
+	lib.Sink(other.findIdx("a").meta().m["k"])                  // @sink(none)
+}
