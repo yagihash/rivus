@@ -545,7 +545,7 @@ func (s *state) kept() *state {
 		eng: s.eng, fn: s.fn,
 		findings: s.findings, suppressions: s.suppressions, uncertain: s.uncertain,
 		numericStops: s.numericStops, numericCount: s.numericCount, charCount: s.charCount, staleMarks: s.staleMarks,
-		adds: s.adds, exceeded: s.exceeded, exceededBy: s.exceededBy, flow: s.flow,
+		adds: s.adds, dstsChecked: s.dstsChecked, dstsPlaced: s.dstsPlaced, exceeded: s.exceeded, exceededBy: s.exceededBy, flow: s.flow,
 	}
 }
 
@@ -557,6 +557,8 @@ func (e *Engine) commit(fn *sg.Func, r *fnResult, callers map[*sg.Func][]*sg.Fun
 	defer e.mu.Unlock()
 	e.spent[fn] += r.took
 	e.addsTotal[fn] += int64(s.adds)
+	e.dstsChecked += s.dstsChecked
+	e.dstsPlaced += s.dstsPlaced
 	if a := int64(s.adds); a > e.addsMaxRun {
 		e.addsMaxRun = a
 	}

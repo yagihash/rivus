@@ -368,6 +368,9 @@ type Engine struct {
 	// state.adds); addsMaxRun is the largest of one analysis. They are only counted: nothing reads them to decide.
 	addsTotal  map[*sg.Func]int64
 	addsMaxRun int64
+	// the work of applying summaries, summed over the analyses of all functions: the destinations looked at for
+	// "nothing to add", and those placed for it (place). Read by tests only.
+	dstsChecked, dstsPlaced int
 	// guardLimit lists the functions with a flow that had more guards than
 	// maxGuards: the flow is kept without the guards of its branches (capGuards).
 	guardLimit map[*sg.Func]bool

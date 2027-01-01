@@ -61,7 +61,7 @@ func TestTargetsKeepEveryDistinctDestination(t *testing.T) {
 				t.Errorf("targets = %d places, want %d", len(targets), sc.targets)
 			}
 			got := some.addsNothing(targets, e, from, true, sc.cutToo, 0)
-			want := all.addsNothing(sc.dsts, e, from, true, sc.cutToo, 0)
+			want := all.addsNothing(all.placeAll(sc.dsts), e, from, true, sc.cutToo, 0)
 			if got != sc.nothing || want != sc.nothing {
 				t.Errorf("addsNothing of the targets = %v, of all = %v, want %v", got, want, sc.nothing)
 			}

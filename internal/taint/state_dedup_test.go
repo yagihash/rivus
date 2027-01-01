@@ -27,7 +27,7 @@ func TestPlainHopWithLeadIsSkippedLikeAdd(t *testing.T) {
 	if !first.plain() {
 		t.Fatal("a hop with a lead only is not plain")
 	}
-	if !s.plainExists(l, e, from, true, 0) || !s.addsNothing([]Loc{l}, e, from, true, true, 0) {
+	if !s.plainExists(l, e, from, true, 0) || !s.addsNothing(s.placeAll([]Loc{l}), e, from, true, true, 0) {
 		t.Error("the look-aheads must skip an element that is there with a plain hop that has a lead")
 	}
 	second := newWhyFrom(nil, "call f", from.Loc, from.E)
