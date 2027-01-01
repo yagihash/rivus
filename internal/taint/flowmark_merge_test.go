@@ -134,7 +134,7 @@ func TestFlowMarkOfACellIsLowered(t *testing.T) {
 			}
 		},
 		"addsNothing": func(s *state, l Loc) {
-			if !s.addsNothing([]Loc{l}, e, ref{}, false, true, 0) {
+			if !s.addsNothing(s.placeAll([]Loc{l}), e, ref{}, false, true, 0) {
 				t.Error("addsNothing: the element is not there")
 			}
 		},

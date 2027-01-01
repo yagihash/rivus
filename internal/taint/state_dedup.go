@@ -41,13 +41,14 @@ func (s *state) sameChainGuards(old *why, nf ref, hasNf bool) bool {
 // nothing at all: it is there already with a plain reason, and the path and the
 // cell are as they would be left (add also records that a path was cut short and
 // that a cell was widened, which is why those are not skipped).
-func (s *state) addsNothing(dsts []Loc, e Elem, from ref, hasFrom, cutToo bool, m flowMark) bool {
+func (s *state) addsNothing(dsts []place, e Elem, from ref, hasFrom, cutToo bool, m flowMark) bool {
 	if len(dsts) == 0 {
 		return false
 	}
 	var trunc, widened, capLost bool
-	for _, l := range dsts {
-		t := s.targetOf(l, e, false)
+	for i := range dsts {
+		s.dstsChecked++
+		t := s.targetAt(&dsts[i], e, false)
 		if t.numeric {
 			continue // add leaves it out
 		}

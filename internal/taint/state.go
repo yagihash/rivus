@@ -236,8 +236,8 @@ type state struct {
 	guardOverflow   bool
 	condCache       map[*sg.Block]*condBase
 	blockGuardCache map[*sg.Block][]Guard
-	rootVer         map[Root]int // number of elements added to each root: change detector
-	paramElems      map[Loc]int  // number of symbolic elements in each cell (maxCellElems)
+	rootVer         map[Root]int   // number of elements added to each root: change detector
+	paramElems      map[Loc]*int32 // number of symbolic elements in each cell (maxCellElems)
 	// addLog is, for each root, the path of each element added to it, in
 	// order: rootVer[r] is the length of addLog[r], so a number of it is a place
 	// in the log, and what was added since is what follows.
@@ -324,6 +324,8 @@ type state struct {
 	// does not carry what was captured, so flows can be lost by it, not only added.
 	capMerged bool
 	adds      int
+	// the destinations that addsNothing looked at, and those that were placed for it (Engine.dstsChecked)
+	dstsChecked, dstsPlaced int
 	// uncheckedAdds is the part of adds that is second values of already_checked, which Budget does not count: they
 	// must not cut a function short before the real values are all there.
 	uncheckedAdds int
@@ -446,30 +448,32 @@ type target struct {
 // targetOf works out where adding e at l would put it. With create the cell and its set are made, as
 // add needs; without, they are only looked up.
 func (s *state) targetOf(l Loc, e Elem, create bool) target {
-	// a place below a slice that may start later than its array is any element (elemidx.go)
-	var cut cutPath
-	cut, l.Path = s.cutOf(l.Path)
-	t := target{loc: l, e: e}
-	if cut.trunc {
+	p := s.placeOf(l)
+	return s.targetAt(&p, e, create)
+}
+
+// targetAt is targetOf for a location that is placed already.
+func (s *state) targetAt(p *place, e Elem, create bool) target {
+	t := target{loc: p.loc, trunc: p.trunc, e: e}
+	if p.trunc {
 		t.e = e.anyType() // the cell is not the place of the value any more
 		e = t.e
 	}
-	if s.numericLoc(l) {
+	if p.numeric {
 		if !s.charEnters(e) {
-			t.numeric = true
-			return t
+			// numeric: nothing is cut or looked up for what add leaves out
+			return target{loc: Loc{p.loc.Root, p.norm}, e: e, numeric: true}
 		}
 		// a character read out of a text, or what was made of one: it enters the number (-char-taint)
 		t.e = e.WithChar(true)
 		t.charNote = true
 		e = t.e
 	}
-	t.loc.Path, t.trunc = cut.path, cut.trunc
 	if create {
-		s.noteWritten(l, t)
+		s.noteWritten(Loc{p.loc.Root, p.norm}, t)
 	}
 	if create {
-		cm := s.writeCells(l.Root)
+		cm := s.writeCells(p.loc.Root)
 		t.set = cm[t.loc.Path]
 		if t.set == nil {
 			if !s.anyIdx && hasIdxSeg(t.loc.Path) {
@@ -478,8 +482,12 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 			t.set = Set{}
 			cm[t.loc.Path] = t.set
 		}
-	} else if cm, ok := s.cells[l.Root]; ok {
-		t.set = cm[t.loc.Path]
+		p.set = t.set
+	} else if t.set = p.set; t.set == nil {
+		if cm, ok := s.cells[p.loc.Root]; ok {
+			t.set = cm[t.loc.Path]
+			p.set = t.set
+		}
 	}
 	// A cell that holds very many symbolic elements, each for another part of a
 	// parameter, says "something from this parameter": the parts are merged
@@ -489,13 +497,16 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 	// of it. Only the symbolic elements count: a cell of a global starts with a
 	// copy of all that every function wrote to it, and that number says nothing
 	// about the parameters.
-	if e.Kind == Param && e.path != 0 && s.paramElems[t.loc] > maxCellElems {
+	if e.Kind == Param && e.path != 0 && p.held == nil {
+		p.held = s.paramElems[t.loc]
+	}
+	if e.Kind == Param && e.path != 0 && p.held != nil && *p.held > maxCellElems {
 		t.capLost = e.path.captured()
 		t.e.path = 0
 		t.widened = true
 	}
 	if s.order != nil {
-		s.noteWrite(l.Root, t.loc.Path, t.e)
+		s.noteWrite(t.loc.Root, t.loc.Path, t.e)
 	}
 	return t
 }
@@ -611,9 +622,14 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why, alias *aliasHop
 	s.marks.set(ref{l, e}, m)
 	if e.Kind == Param {
 		if s.paramElems == nil {
-			s.paramElems = map[Loc]int{}
+			s.paramElems = map[Loc]*int32{}
 		}
-		s.paramElems[l]++
+		held := s.paramElems[l]
+		if held == nil {
+			held = new(int32)
+			s.paramElems[l] = held
+		}
+		*held++
 	}
 	s.changed = true
 	s.adds++
