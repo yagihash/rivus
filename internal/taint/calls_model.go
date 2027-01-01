@@ -839,8 +839,11 @@ func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
 // unmodeledDesc is the description of the hop of an unmodeled call. diagstats.go's unmodeledTop finds the calls on a path by
 // its suffix, so every unmodeled hop is written here.
 func unmodeledDesc(cc *callCtx) string {
-	return "call " + orUnknown(cc.sym) + " (unmodeled)"
+	return "call " + orUnknown(cc.sym) + unmodeledSuffix
 }
+
+// unmodeledSuffix ends the description of every unmodeled hop, and of no other.
+const unmodeledSuffix = " (unmodeled)"
 
 // unmodeledPrepare fills the operands of the note of an unmodeled call, and returns what the result goes to: the roots of the
 // call, except a Bool (a Bool carries no string).

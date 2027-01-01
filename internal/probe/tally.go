@@ -1,0 +1,45 @@
+package probe
+
+// Tally counts what Each found. Flows are the entries of the functions that were compared; the other numbers count
+// functions, as nothing tells the flows of one that was not.
+type Tally struct {
+	// Flows are the entries by verdict, of the functions that a row names and that were not cut short.
+	Flows map[Verdict]int
+	// Cut are the functions that were not compared because the analysis was cut: by the outcome of their package, and
+	// under Done those that the limit of one function, or another cut of the engine, reached.
+	Cut map[Outcome]int
+	// NoBody are the functions that a row names and that have no body to read.
+	NoBody int
+	// NoRow are the exported functions of the packages that no row names.
+	NoRow int
+	// Failed are the functions of the packages that could not be probed.
+	Failed int
+}
+
+// TallyOf counts the reports.
+func TallyOf(reports []PackageReport) Tally {
+	t := Tally{Flows: map[Verdict]int{}, Cut: map[Outcome]int{}}
+	for _, r := range reports {
+		switch r.Outcome {
+		case Failed:
+			t.Failed += len(r.Symbols)
+		case OutOfTime, OutOfMemory:
+			t.Cut[r.Outcome] += len(r.Symbols)
+		case Done:
+			t.NoBody += len(r.Report.NoBody)
+			t.NoRow += len(r.Report.Missing)
+			for _, f := range r.Report.Funcs {
+				switch {
+				case f.NoRow:
+				case f.Cut:
+					t.Cut[Done]++
+				default:
+					for _, e := range f.Entries {
+						t.Flows[e.Verdict]++
+					}
+				}
+			}
+		}
+	}
+	return t
+}

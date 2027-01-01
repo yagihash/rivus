@@ -103,15 +103,30 @@ func targetsOf(prog *gossa.Program, pkgs, funcs []string) ([]target, error) {
 			}
 		}
 	}
-	if len(found) == 0 {
-		return nil, fmt.Errorf("probe: no function to probe")
-	}
 	out := make([]target, 0, len(found))
 	for _, t := range found {
 		out = append(out, t)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].symbol < out[j].symbol })
 	return out, nil
+}
+
+// withBody splits the symbols into those that some loaded function with a body has, and the rest.
+func withBody(prog *gossa.Program, symbols []string) (found, not []string) {
+	has := map[string]bool{}
+	for _, fn := range prog.Funcs {
+		if len(fn.Blocks) > 0 {
+			has[gossa.FuncID(fn)] = true
+		}
+	}
+	for _, s := range symbols {
+		if has[s] {
+			found = append(found, s)
+		} else {
+			not = append(not, s)
+		}
+	}
+	return found, not
 }
 
 // rootsOf picks what the conversion starts from: the targets, and the initializers of their packages, which are what

@@ -203,7 +203,7 @@ func replacesShared(pkgs []*packages.Package, absDir string, opts Options) bool 
 	goroot := goRoot(absDir, opts.GoEnv)
 	hit := false
 	packages.Visit(pkgs, nil, func(p *packages.Package) {
-		if !initial[p] && !(p.Module == nil && isStdlib(p, goroot)) && opts.ReplacedPackage(p.PkgPath) {
+		if !initial[p] && !isStdlib(p, goroot) && opts.ReplacedPackage(p.PkgPath) {
 			hit = true
 		}
 	})

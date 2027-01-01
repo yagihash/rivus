@@ -444,7 +444,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		}
 		goroot := goRoot(absDir, opts.GoEnv)
 		packages.Visit(pkgs, nil, func(pkg *packages.Package) {
-			if pkg.Module == nil && !initial[pkg] && isStdlib(pkg, goroot) {
+			if !initial[pkg] && isStdlib(pkg, goroot) {
 				skip[pkg.PkgPath] = true
 			}
 		})
@@ -514,7 +514,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 				return false
 			}
 			// the standard library, and the dependencies that are not read for another reason
-			return !opts.Deps || pkg.Module == nil && isStdlib(pkg, goroot) || leftOut[pkg.PkgPath] ||
+			return !opts.Deps || isStdlib(pkg, goroot) || leftOut[pkg.PkgPath] ||
 				opts.ReplacedPackage != nil && opts.ReplacedPackage(pkg.PkgPath)
 		})
 		p.countIgnored(cgo)
@@ -820,8 +820,18 @@ func goRoot(dir string, env goenv.Env) string {
 	return filepath.Join(runtime.GOROOT(), "src") + string(filepath.Separator)
 }
 
+// StdlibOf says which packages are of the standard library, as Load decides it, for the go command that runs in dir. The
+// packages have to be loaded with packages.NeedModule, NeedFiles and NeedCompiledGoFiles.
+func StdlibOf(dir string, env goenv.Env) func(*packages.Package) bool {
+	goroot := goRoot(dir, env)
+	return func(pkg *packages.Package) bool { return isStdlib(pkg, goroot) }
+}
+
 // isStdlib: a package without a module that is in GOROOT (or has no Go file at all, as unsafe has not).
 func isStdlib(pkg *packages.Package, gorootSrc string) bool {
+	if pkg.Module != nil {
+		return false
+	}
 	if len(pkg.GoFiles) == 0 && len(pkg.CompiledGoFiles) == 0 {
 		return true
 	}

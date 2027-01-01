@@ -14,27 +14,29 @@ func TestNumericVerdicts(t *testing.T) {
 	}{
 		{"(*Queue).Len", []string{"recv>: match"}, []string{"recv>result0: not in the row (numeric)"}},
 		{"(*Queue).Count", []string{"recv>: match"}, []string{"recv>result0: match"}},
-		{"TypeName", []string{"arg0>: cannot confirm"}, []string{"arg0>result0: not in the row (numeric)"}},
-		{"Refuse", []string{"arg0>: cannot confirm"},
+		{"TypeName", []string{"arg0>: number argument"}, []string{"arg0>result0: not in the row (numeric)"}},
+		{"Refuse", []string{"arg0>result0: cannot confirm"},
 			[]string{"arg0>result0: not in the body (numeric)", "arg0>result1: not in the row (numeric)"}},
 		{"Version", []string{"arg0>: match"}, []string{"arg0>: match"}},
 		{"Parsed", []string{"arg0>: cannot confirm"}, []string{"arg0>result0: not in the row (numeric)"}},
 		// passed to a call that is not read
 		{"Save", []string{"arg0>: cannot confirm", "arg1>: cannot confirm"}, []string{"arg0>: cannot confirm", "arg1>: cannot confirm"}},
 		// a sink that only a number reaches
-		{"Kill", []string{"arg0>: cannot confirm"},
+		{"Kill", []string{"arg0>: number argument"},
 			[]string{"arg0>result0: not in the row (numeric)", "arg0>sink:command_injection: not in the row (numeric)"}},
 		// a flow that the summary names without the flag too, from a number
-		{"Spelled", []string{"arg0>result0: cannot confirm"}, []string{"arg0>result0: not in the row (numeric)"}},
-		{"Same", []string{"arg0>result0: cannot confirm"}, []string{"arg0>result0: not in the row (numeric)"}},
+		{"Spelled", []string{"arg0>result0: number argument"}, []string{"arg0>result0: not in the row (numeric)"}},
+		{"Same", []string{"arg0>result0: number argument"}, []string{"arg0>result0: not in the row (numeric)"}},
 		// a character is followed without the flag too: its flow is not one of numbers
-		{"Letter", []string{"arg0>result0: cannot confirm"}, []string{"arg0>result0: not in the row"}},
-		{"Octet", []string{"arg0>result0: cannot confirm"}, []string{"arg0>result0: not in the row"}},
+		{"Letter", []string{"arg0>result0: not in the row"}, []string{"arg0>result0: not in the row"}},
+		{"Octet", []string{"arg0>result0: not in the row"}, []string{"arg0>result0: not in the row"}},
 		// a number that a bundled row gives nothing: with the flag it is not denied either
 		{"Counted", []string{"arg0>: cannot confirm"}, []string{"arg0>result0: cannot confirm"}},
 		{"Waits", []string{"arg0>: cannot confirm"}, []string{"arg0>: cannot confirm"}},
 		// a flow that flows says too is not one of numbers
 		{"Zero", []string{"arg0>result0: not in the body"}, []string{"arg0>result0: not in the body"}},
+		// a flow that only numeric_moves says is still listed without the flag, as one that cannot be confirmed
+		{"Dropped", []string{"arg0>result0: cannot confirm"}, []string{"arg0>result0: not in the body (numeric)"}},
 		// a flow of text is not marked
 		{"Join", []string{"arg0>result0: match", "arg1>result0: not in the row"},
 			[]string{"arg0>result0: match", "arg1>result0: not in the row"}},

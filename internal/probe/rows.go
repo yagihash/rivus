@@ -12,6 +12,10 @@ type row struct {
 	// sanitizer), without which the flows of the body are not held against it.
 	any, flows bool
 	says       map[flow]extent
+	// numbersCompared says that flows from a number or a bool are held against the rows: they are analysed with
+	// numeric taint, or a row has NumericFlows. numberSays are what those say, without numeric taint.
+	numbersCompared bool
+	numberSays      map[flow]extent
 	// numeric are those of says that only NumericFlows say.
 	numeric map[flow]bool
 }
@@ -27,8 +31,8 @@ const (
 
 // rowOf is what the rows say of the target; with numeric, their NumericFlows too.
 func rowOf(rules *model.Rules, t target, numeric bool) row {
-	r := row{says: map[flow]extent{}, numeric: map[flow]bool{}}
-	add := func(flows []model.Flow) {
+	r := row{says: map[flow]extent{}, numberSays: map[flow]extent{}, numeric: map[flow]bool{}, numbersCompared: numeric}
+	addTo := func(says map[flow]extent, flows []model.Flow) {
 		r.flows = true
 		for _, f := range flows {
 			from, err := model.ParseSource(f.From)
@@ -46,14 +50,21 @@ func rowOf(rules *model.Rules, t target, numeric bool) row {
 			for _, a := range t.selected(from) {
 				for _, b := range t.selected(to) {
 					if a != b {
-						r.says[flow{a, b}] = max(r.says[flow{a, b}], said)
+						says[flow{a, b}] = max(says[flow{a, b}], said)
 					}
 				}
 			}
 		}
 	}
+	add := func(flows []model.Flow) { addTo(r.says, flows) }
 	for _, p := range rules.Propagators[t.symbol] {
 		add(p.Flows)
+		if len(p.NumericFlows) > 0 {
+			r.numbersCompared = true
+			if !numeric {
+				addTo(r.numberSays, p.NumericFlows)
+			}
+		}
 	}
 	for _, s := range rules.Sanitizers[t.symbol] {
 		add(s.FlowsFor(true))

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -194,3 +195,34 @@ func WholePair(s string) Pair { return Pair{A: s} }
 
 // EmptyPair is said by its row to put its argument in A, and does not.
 func EmptyPair(s string) Pair { return Pair{} }
+
+// Log gives back its argument and also passes it to a function that has no body.
+func Log(s string) string {
+	external(s)
+	return s
+}
+
+// Printed does the same, and starts a program too.
+func Printed(s string) string {
+	external(s)
+	_ = exec.Command(s).Run()
+	return s
+}
+
+// Guessed gets its result only from a function that has no body.
+func Guessed(s string) string { return external(s) + "" }
+
+// GuessedSink starts the program that a function with no body names.
+func GuessedSink(s string) error { return exec.Command(external(s)).Run() }
+
+// Dropped takes a number and gives a constant; its row says in numeric_moves that the number goes to the result.
+func Dropped(n int) string { return "x" }
+
+// Codec has no implementation in this package.
+type Codec interface{ Code(string) string }
+
+// Coded calls a method whose body is not known.
+func Coded(c Codec, s string) string { return c.Code(s) }
+
+// Reflected reads its argument by reflection.
+func Reflected(s string) string { return reflect.ValueOf(s).String() }

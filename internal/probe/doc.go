@@ -2,10 +2,21 @@
 // bodies do with what the rows of a model say: which parameter reaches which result, parameter, package variable or
 // sink. It is a tool for whoever writes rows; the analyze command does not use it.
 //
-// A verdict is a fact about the analysis, not about the code. "Not in the body" is said only where the analysis could
-// tell every flow of the parameter: a function without a body, a parameter whose data is passed to a call that is not
-// read, a parameter that is a number or a bool or whose data becomes one (a parse, a conversion), text that a model reads
-// into a struct without saying where it goes (time.Parse), a summary that was cut short and the like are "cannot confirm", which is neither agreement nor disagreement.
+// A verdict is a fact about the analysis, not about the code. A flow that the analysis found by a way that rests on no
+// guess (no note of a call without a model or a body, of a function value that is not known or of a construct that is not
+// followed) is compared, whatever else of the parameter cannot be told; one that has only a guessed way is "cannot
+// confirm". "Not in the body" is said only where the analysis could tell every flow of the parameter: a function without
+// a body, a parameter whose data is passed to a call that is not read, a parameter whose data becomes a number or a bool
+// (a parse, a conversion), text that a model reads into a struct without saying where it goes (time.Parse), a summary
+// that was cut short and the like are "cannot confirm", which is neither agreement nor disagreement. One path is kept for
+// an element, the shortest, so a flow that also has a longer way without a guess can be "cannot confirm".
+//
+// A flow from a number or a bool (not a character) is not compared without Config.Numeric ("number argument"), unless the
+// row of the function has NumericFlows: then they are compared with the flows.
+//
+// Each compares all that rows name, package by package, each in a process of its own with limits of time and memory, and
+// says which were cut. What it reads of the standard library is the package and the packages that the named functions
+// call, without the machinery (stdCallees).
 //
 // With Config.Numeric the bodies are analysed as analyze does with -numeric-taint, and the NumericFlows of the rows are
 // compared as well as their flows. What a body or a row has only for that flag is marked as a flow of numbers. Numbers,

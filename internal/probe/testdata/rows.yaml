@@ -81,3 +81,18 @@ entries:
   - function: example.com/lib.Safe
     used_as:
       - {at: arg0, label: process.arguments}
+  - function: example.com/lib.Log
+    moves: none
+  - function: example.com/lib.Printed
+    moves: [{from: arg0, to: result}]
+  - function: example.com/lib.Guessed
+    moves: none
+  - function: example.com/lib.GuessedSink
+    moves: none
+  - function: example.com/lib.Coded
+    moves: none
+  - function: example.com/lib.Reflected
+    moves: none
+  - function: example.com/lib.Dropped
+    moves: none
+    numeric_moves: [{from: arg0, to: result}]
