@@ -223,6 +223,13 @@ func analyzeEcho(t *testing.T, mainGo string) echoRun {
 // expectEcho checks that the pack was loaded for the case and the categories of its findings.
 func expectEcho(t *testing.T, got caseResult, categories ...string) {
 	t.Helper()
+	expectPack(t, got, "go/echo:auto", categories...)
+}
+
+// expectPack checks that pack (its name and how it came in) is the only one loaded for the case, and the categories of its
+// findings.
+func expectPack(t *testing.T, got caseResult, pack string, categories ...string) {
+	t.Helper()
 	var packs, found []string
 	if s := got.rep.Summary.Packs; s != nil {
 		for _, p := range s.Loaded {
@@ -233,8 +240,8 @@ func expectEcho(t *testing.T, got caseResult, categories ...string) {
 		found = append(found, string(f.Category))
 	}
 	slices.Sort(found)
-	if strings.Join(packs, ",") != "go/echo:auto" {
-		t.Errorf("loaded %q, want go/echo:auto", packs)
+	if strings.Join(packs, ",") != pack {
+		t.Errorf("loaded %q, want %s", packs, pack)
 	}
 	if !slices.Equal(found, categories) {
 		t.Errorf("categories %q, want %q", found, categories)

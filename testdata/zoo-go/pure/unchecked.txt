@@ -1412,6 +1412,7 @@ go.opentelemetry.io/otel/attribute.EmptySet  # OpenTelemetry: not in the zoo; th
 (*go.opentelemetry.io/otel/attribute.Sortable).Swap  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
 (*go.opentelemetry.io/otel/codes.Code).MarshalJSON  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
 (go.opentelemetry.io/otel.ErrorHandlerFunc).Handle  # OpenTelemetry: not in the zoo; the rows are checked against the bodies with scripts/probe
+(*github.com/gofiber/fiber/v2.Ctx).Route  # fiber: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_fiber_test.go
 (*github.com/golang/protobuf/proto.Buffer).DebugPrint  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*github.com/golang/protobuf/proto.Buffer).DecodeFixed32  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
 (*github.com/golang/protobuf/proto.Buffer).DecodeFixed64  # protobuf is not in the zoo; the pack is run on stubs by cmd/rivus/packs_protobuf_test.go
