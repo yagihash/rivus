@@ -1,6 +1,8 @@
 # Changelog
 
-## [v0.5.2](https://github.com/yagihash/rivus/compare/v0.5.1...v0.5.2) - 2027-01-02
+## [v0.6.0](https://github.com/yagihash/rivus/compare/v0.5.1...v0.6.0) - 2027-01-02
+
+- **Breaking:** `rivus index` now exits 4 and writes nothing when it can read none of the Go packages; before, it exited 0 and wrote an empty graph (https://github.com/yagihash/rivus/pull/2307).
 
 ### Features
 - feat(modelfile): let a user's model say reads_config of a function by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2262
