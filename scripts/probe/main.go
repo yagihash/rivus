@@ -9,6 +9,10 @@
 // The functions that a limit cut are then compared in a second process, with limits of its own, trusting the rows of
 // what they call (probe.Trust); what that finds is printed and counted apart.
 //
+// -json keeps one line for each package as it ends, and -resume takes up a run that was stopped: the packages that the
+// file has are not probed again (but those that failed or could not be loaded). The file holds what one build of probe found with
+// one set of flags; after a change of either, write a new one.
+//
 // The packages of -pkg have to be among what -load reaches, in the module of -dir: run it in a project that imports the
 // library. A package that -load itself names is analysed as the project's own code, which follows calls deeper than in a
 // dependency.
@@ -75,8 +79,13 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	matches := fs.Bool("matches", false, "print the flows that agree too")
 	jsonFile := fs.String("json", "", "with -bundled or -rows, write the report of each package to this file as one JSON line")
 	summaries := fs.String("summaries", "", "write one line for the summary of each analysed function to this file")
+	resume := fs.Bool("resume", false, "keep what the -json file has and probe the other packages")
+	stopAfter := fs.Duration("stop-after", 0, "begin no further package after this time (0: no limit)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *resume && *jsonFile == "" {
+		return fmt.Errorf("-resume keeps what the file of -json has: give -json")
 	}
 	// a flag that does nothing is refused: what it asks for would be lost without a word
 	if *rows && len(cfg.RuleFiles) == 0 {
@@ -86,7 +95,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		var idle []string
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
-			case "json", "package-timeout", "max-memory":
+			case "json", "package-timeout", "max-memory", "stop-after":
 				idle = append(idle, "-"+f.Name)
 			}
 		})
@@ -106,12 +115,18 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		}
 		var lines *json.Encoder
 		if *jsonFile != "" {
-			f, err := os.Create(*jsonFile)
+			f, have, err := results(*jsonFile, *resume)
 			if err != nil {
 				return err
 			}
 			defer f.Close()
 			lines = json.NewEncoder(f)
+			if lim.Have = have; len(have) > 0 {
+				fmt.Fprintf(os.Stderr, "%d packages taken from %s\n", len(have), *jsonFile)
+			}
+		}
+		if *stopAfter > 0 {
+			lim.Until = time.Now().Add(*stopAfter)
 		}
 		var writeErr error
 		last := time.Now()
@@ -223,6 +238,8 @@ func printPackage(out io.Writer, r probe.PackageReport, matches bool) {
 		}
 	case probe.Failed:
 		fmt.Fprintf(out, "%s: failed, %d functions: %s\n", r.Package, len(r.Symbols), printable(r.Err))
+	case probe.NotLoaded:
+		fmt.Fprintf(out, "%s: not loaded, %d functions: %s\n", r.Package, len(r.Symbols), printable(r.Err))
 	default:
 		fmt.Fprintf(out, "%s: cut by the %s, %d functions\n", r.Package, r.Outcome, len(r.Symbols))
 	}
@@ -246,8 +263,9 @@ func printTally(out io.Writer, reports []probe.PackageReport) error {
 		fmt.Fprintf(out, "  %s: %d\n", v, t.TrustedFlows[v])
 	}
 	_, err := fmt.Fprintf(out, "functions: cut in a package: %d by time, %d by memory; cut in the analysis: %d; "+
-		"no body: %d; failed: %d; exported with no row: %d\npackages: %d\n",
-		t.Cut[probe.OutOfTime], t.Cut[probe.OutOfMemory], t.Cut[probe.Done], t.NoBody, t.Failed, t.NoRow, len(reports))
+		"no body: %d; failed: %d; not loaded: %d; not started: %d; exported with no row: %d\npackages: %d\n",
+		t.Cut[probe.OutOfTime], t.Cut[probe.OutOfMemory], t.Cut[probe.Done], t.NoBody, t.Failed, t.NotLoaded, t.NotStarted,
+		t.NoRow, len(reports))
 	return err
 }
 
