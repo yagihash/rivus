@@ -2,7 +2,7 @@
 // which opens all of them. (cmd/rivus/dart_fieldbranch_test.go)
 import 'dart:mirrors';
 
-import 'lib.dart';
+import 'package:fieldbranch_mirrors/lib.dart';
 
 class Mirrored {
   bool m = false;

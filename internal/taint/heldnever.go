@@ -2,7 +2,6 @@ package taint
 
 import (
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -18,7 +17,7 @@ import (
 //     candidate;
 //   - a function used as a value, a closure, an entry, and what a framework or the SDK calls are called by code that
 //     passes what it likes (fieldConsts.external);
-//   - an exported function of a package with no main may be called by the user of the library;
+//   - an exported function that code outside the analysis can reach may be called by it (outward.go);
 //   - a dependency's body is read only in part;
 //   - what is not read may hold a call: a package with an instruction that is not read (and, for an exported function,
 //     any such package), and any function or file of the program that is left out.
@@ -28,8 +27,8 @@ import (
 
 // heldUnits are the units that code is visible in: a Go package (the directory of its files) and a Dart library.
 type heldUnits struct {
-	// starts are the units that have a main, and unread those with an instruction that is not read.
-	starts, unread map[string]bool
+	// unread are the units with an instruction that is not read.
+	unread map[string]bool
 	// missing says that code of the program is not in the analysis (a function or a package that was left out, a file
 	// read from a broken tree). Its calls are nowhere, and what it calls is not told.
 	missing bool
@@ -37,24 +36,14 @@ type heldUnits struct {
 
 func unitOf(f *sg.Func) string {
 	if ir.LangOf(ir.FuncID(f.ID)) == ir.LangDart {
-		lib, _, _ := strings.Cut(f.ID, "#")
-		return lib
+		return dartLibrary(f.ID)
 	}
 	return filepath.Dir(f.Pos.File)
 }
 
 func newHeldUnits(p *sg.Program) *heldUnits {
-	u := &heldUnits{starts: map[string]bool{}, unread: map[string]bool{}}
-	for _, e := range p.IR.LoadErrors {
-		u.missing = u.missing || e.Unread
-	}
-	for _, f := range p.IR.FnSkipped {
-		u.missing = u.missing || !f.Dependency
-	}
+	u := &heldUnits{unread: map[string]bool{}, missing: codeMissing(p.IR)}
 	for _, f := range p.Funcs {
-		if f.Entry && startsProgram(f) {
-			u.starts[unitOf(f)] = true
-		}
 		for _, b := range f.Blocks {
 			for _, in := range b.Instrs {
 				if in.Op == ir.OpUnsupported {
@@ -73,7 +62,7 @@ func (u *heldUnits) seenCalls(c *fieldConsts, fn *sg.Func) ([]*sg.Instr, bool) {
 		return nil, false
 	}
 	unit := unitOf(fn)
-	if u.unread[unit] || fn.Exported && (!u.starts[unit] || len(u.unread) > 0) {
+	if u.unread[unit] || fn.Exported && len(u.unread) > 0 {
 		return nil, false
 	}
 	for _, in := range c.callers[fn] {

@@ -901,6 +901,10 @@ type Program struct {
 	// converts it to an interface or to unsafe.Pointer. The Go extractor runs in the process: they are not part of the
 	// stream.
 	BoxedWrites []BoxedWrite `json:"-"`
+	// WholeModules are the Go modules whose every package was read: no package outside them can import what is under
+	// their internal/ directories, and none of theirs is left to call it. The Go extractor runs in the process: they are
+	// not part of the stream.
+	WholeModules []string `json:"-"`
 	// Instances are the names with type arguments that the functions of a Go program use (methods of generic types and
 	// interfaces, types of parameters), for the rows that name them without (model.Rules.ExpandInstances). The Go
 	// extractor runs in the process: they are not part of the stream.

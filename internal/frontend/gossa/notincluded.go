@@ -31,22 +31,7 @@ func ModulesNotIncluded(ctx context.Context, dir string, patterns []string, env 
 		return nil, err
 	}
 	root = resolved(root)
-	var nested []string
-	// a directory that cannot be read is passed over, as the patterns of the go command pass it over
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || path == root {
-			return nil
-		}
-		name := d.Name()
-		if d.IsDir() {
-			if name == "testdata" || name == "vendor" || name == "node_modules" || strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") {
-				return filepath.SkipDir
-			}
-		} else if name == "go.mod" && filepath.Dir(path) != root {
-			nested = append(nested, filepath.Dir(path))
-		}
-		return nil
-	})
+	nested := nestedModules(root)
 	if len(nested) == 0 {
 		return nil, nil
 	}
@@ -85,13 +70,41 @@ func ModulesNotIncluded(ctx context.Context, dir string, patterns []string, env 
 		}
 		m := ir.ModuleNotIncluded{Dir: filepath.ToSlash(rel)}
 		// the module path is only a name to show: a go.mod that cannot be read leaves it out
-		if b, err := os.ReadFile(filepath.Join(d, "go.mod")); err == nil {
-			m.Module = modfile.ModulePath(b)
-		}
+		m.Module = declaredModule(d)
 		left = append(left, m)
 	}
 	sort.Slice(left, func(i, j int) bool { return left[i].Dir < left[j].Dir })
 	return left, nil
+}
+
+// nestedModules are the directories below root that have a go.mod of their own, where the patterns of the go command enter.
+func nestedModules(root string) []string {
+	var nested []string
+	// a directory that cannot be read is passed over, as the patterns of the go command pass it over
+	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || path == root {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if name == "testdata" || name == "vendor" || name == "node_modules" || strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") {
+				return filepath.SkipDir
+			}
+		} else if name == "go.mod" && filepath.Dir(path) != root {
+			nested = append(nested, filepath.Dir(path))
+		}
+		return nil
+	})
+	return nested
+}
+
+// declaredModule is the module path that the go.mod of dir declares, "" when it cannot be read.
+func declaredModule(dir string) string {
+	b, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
+		return ""
+	}
+	return modfile.ModulePath(b)
 }
 
 type moduleAt struct{ path, dir string }

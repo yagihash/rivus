@@ -127,8 +127,8 @@ type fieldConsts struct {
 	goTypes     map[string]*ir.TypeInfo
 	// globalTypes are the types of the package variables of Go: the value that stands for one has none.
 	globalTypes map[string]string
-	// starts says that the program has a place where it starts, and opened the Dart classes that code we do not read is given.
-	starts    bool
+	// outward says what code outside the analysis can use, and opened the Dart classes that code we do not read is given.
+	outward   *outward
 	opened    map[string]bool
 	openedAll bool
 	// poisoned are the names of the fields that something writes through an address: the stores are not all seen.
@@ -190,6 +190,7 @@ func newFieldConsts(p *sg.Program) *fieldConsts {
 		fields: map[fieldKey]memo{}, params: map[constParamKey]memo{},
 		goStores: map[fieldKey][]*sg.Value{}, goAddressed: map[fieldKey]bool{}, goTypes: map[string]*ir.TypeInfo{}, opened: map[string]bool{}, globalTypes: map[string]string{},
 	}
+	c.outward = newOutward(p)
 	for _, f := range p.Funcs {
 		if decidesByFields(f) {
 			c.on = true
@@ -200,13 +201,7 @@ func newFieldConsts(p *sg.Program) *fieldConsts {
 		return c
 	}
 	for _, f := range p.Funcs {
-		if f.Entry {
-			c.external[f] = true
-			c.starts = c.starts || startsProgram(f)
-		}
-	}
-	for _, f := range p.Funcs {
-		if (!c.starts && f.Exported && !f.Dep) || f.Entry {
+		if f.Entry || c.outward.calls(f) {
 			c.external[f] = true
 		}
 		// a Go method may be called through an interface by code that no call we see shows (the standard library)
@@ -529,7 +524,7 @@ func (c *fieldConsts) dartFieldSet(typ, field string, depth int) constSet {
 	if len(rel) == 0 {
 		rel = []string{typ}
 	}
-	if c.poisoned[field] || c.writtenOutside(ir.LangDart, field) || c.isOpened(rel) {
+	if c.poisoned[field] || c.outward.writes(ir.LangDart, typ, field) || c.isOpened(rel) {
 		return constTop
 	}
 	out := constSet{m: map[string]struct{}{}}
@@ -749,15 +744,6 @@ func (c *fieldConsts) writtenOnlyByMakers(typ, field string) bool {
 	}
 	// (code that uses a library cannot write an object that was made right there)
 	return !c.poisoned[field] && !c.isOpened(rel)
-}
-
-// startsProgram says whether the entry is where a program starts: the initializer of a variable, and of a Go package, run
-// in a library too.
-func startsProgram(f *sg.Func) bool {
-	if f.Init {
-		return false
-	}
-	return ir.LangOf(ir.FuncID(f.ID)) != ir.LangGo || strings.HasSuffix(f.ID, ".main")
 }
 
 // goStructOf is the Go struct whose field a load or a store through the value reads or writes, "" when it is not told. The IR

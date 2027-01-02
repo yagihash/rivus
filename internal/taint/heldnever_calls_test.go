@@ -27,8 +27,8 @@ func TestSeenCalls(t *testing.T) {
 		{"a function of a dependency", func(p *program) { p.fn.Dep = true }, false},
 		{"a function that other code calls", func(p *program) { p.c.external[p.fn] = true }, false},
 		{"a unit with an instruction that is not read", func(p *program) { p.units.unread["lib"] = true }, false},
-		{"an exported function of a library", func(p *program) { p.fn.Exported = true }, false},
-		{"an exported function of a program", func(p *program) { p.fn.Exported, p.units.starts["lib"] = true, true }, true},
+		// whether code outside can call it is said by external (outward.go)
+		{"an exported function that nothing outside reaches", func(p *program) { p.fn.Exported = true }, true},
 		{"a goroutine", func(p *program) { p.call.Go = true }, false},
 		{"a deferred call", func(p *program) { p.call.Defer = true }, false},
 	} {
@@ -36,7 +36,7 @@ func TestSeenCalls(t *testing.T) {
 			p := program{
 				fn:    &sg.Func{ID: "lib/a.go:f"},
 				call:  &sg.InstrInfo{},
-				units: &heldUnits{starts: map[string]bool{}, unread: map[string]bool{}},
+				units: &heldUnits{unread: map[string]bool{}},
 				c:     &fieldConsts{callers: map[*sg.Func][]*sg.Instr{}, external: map[*sg.Func]bool{}},
 			}
 			p.fn.Pos.File = "lib/a.go"
@@ -75,7 +75,6 @@ func TestSeenCallsWithCodeNotRead(t *testing.T) {
 				c.ir = &ir.Program{}
 			}
 			units := newHeldUnits(&sg.Program{Funcs: c.funcs, IR: c.ir})
-			units.starts["lib"] = true
 			fn.Exported = c.exported
 			consts := &fieldConsts{callers: map[*sg.Func][]*sg.Instr{fn: nil}, external: map[*sg.Func]bool{}}
 			if _, seen := units.seenCalls(consts, fn); seen != c.seen {
