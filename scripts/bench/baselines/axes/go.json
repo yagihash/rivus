@@ -1305,6 +1305,69 @@
         "control_ok": 0
       }
     },
+    "depth--fld-6": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depth--fld-8": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depth--fldfn-4": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depth--fldfn-6": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depth--fldfn-8": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depth--fldmix-6": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "depth--fldmix-8": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
     "depth--mapfld-1": {
       "flow": {
         "silent_miss": 0,
@@ -1429,6 +1492,15 @@
         "match": 0,
         "match_caveat": 2,
         "control_ok": 0
+      }
+    },
+    "depth--rec-4": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
       }
     },
     "dyn--scope-direct": {
@@ -2394,6 +2466,24 @@
         "control_ok": 4
       }
     },
+    "origin--copy-back": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "origin--copy-back-same": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
     "origin--copy-direct": {
       "flow": {
         "silent_miss": 0,
@@ -2682,6 +2772,15 @@
         "control_ok": 2
       }
     },
+    "origin--elem-ret-in": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
     "origin--elem-whole": {
       "flow": {
         "silent_miss": 0,
@@ -2706,6 +2805,15 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--fill-field": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
@@ -2742,6 +2850,15 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--hold-atomic": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
@@ -2796,6 +2913,51 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--keep-ask": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--keep-list": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--keep-map": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--keep-map-init": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 2
+      }
+    },
+    "origin--keep-subs": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
@@ -2868,6 +3030,15 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--pair-array": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
@@ -2961,12 +3132,39 @@
         "control_ok": 4
       }
     },
+    "origin--put-array": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
     "origin--put-chan": {
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--put-chan-go": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--put-reslice": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
@@ -2980,6 +3178,69 @@
       }
     },
     "origin--put-sub": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--range-key": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--range-key-chan": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--range-key-hub": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--range-key-read": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--range-key-send": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--range-slice": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--range-val": {
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
@@ -3096,6 +3357,33 @@
         "control_ok": 4
       }
     },
+    "origin--ret-same-iface": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-same-ifaces": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--ret-same-list": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
     "origin--self-assign": {
       "flow": {
         "silent_miss": 0,
@@ -3129,6 +3417,42 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
+        "control_ok": 4
+      }
+    },
+    "origin--type-any-1": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--type-any-2": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--type-any-fld": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "origin--type-any-ptr": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
         "control_ok": 4
       }
     },
