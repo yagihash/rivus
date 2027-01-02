@@ -3,7 +3,7 @@ package ir
 import "testing"
 
 func TestCanonPathFollowsTheLongestAliasPrefix(t *testing.T) {
-	m := TypeCanon{"web::Query": "web::query::Query", "web::dev::Req": "web::service::Req"}
+	m := NewTypeCanon(map[string]string{"web::Query": "web::query::Query", "web::dev::Req": "web::service::Req"})
 	for in, want := range map[string]string{
 		"web::Query":             "web::query::Query",
 		"web::Query::get":        "web::query::Query::get",
@@ -26,11 +26,11 @@ func TestCanonPathFollowsTheLongestAliasPrefix(t *testing.T) {
 // A Dart name is `<library>#<Type>.<member>`: the path is cut before the `.` that follows the `#`, not at the `.` of `lib1.dart`. A Go
 // name has no `#`, so its `.` is not a cut: a method named like an alias is not renamed by the alias of its type.
 func TestCanonPathCutsDartNamesAtTheMemberOnly(t *testing.T) {
-	m := TypeCanon{
+	m := NewTypeCanon(map[string]string{
 		"package:lib1/lib1.dart#Req": "package:lib1/src/req.dart#Req",
 		"package:lib1/lib1":          "wrong",
 		"pkg.Alias":                  "pkg.Target",
-	}
+	})
 	for in, want := range map[string]string{
 		"package:lib1/lib1.dart#Req":       "package:lib1/src/req.dart#Req",
 		"package:lib1/lib1.dart#Req.url":   "package:lib1/src/req.dart#Req.url",

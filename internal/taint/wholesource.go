@@ -28,11 +28,7 @@ func (s *state) sourceElem(label, origin string, typ ir.TypeID) Elem {
 
 // typeKey is the name by which the rules know the type typ.
 func (s *state) typeKey(typ ir.TypeID) string {
-	name := string(typ)
-	if s.eng.sites.Canon != nil {
-		name = s.eng.sites.Canon.Canon(name)
-	}
-	return sites.TypeKey(name)
+	return sites.TypeKey(s.eng.sites.Canon.Canon(string(typ)))
 }
 
 // typeOf is the type of v, "" for no value.

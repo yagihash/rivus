@@ -13,10 +13,12 @@ package ir
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 )
 
@@ -1126,29 +1128,70 @@ type TypeAlias struct {
 	Target TypeID `json:"target"`
 }
 
-// TypeCanon maps an alias name to its target.
-type TypeCanon map[string]string
+// TypeCanon knows the aliases of a program and keeps what Canon answered, so that a string of a type is read once: the
+// analysis asks about a few thousand strings millions of times. A copy shares both. The zero value has no aliases. Safe to
+// call from several goroutines.
+type TypeCanon struct{ t *canonTable }
+
+// canonTable is what the copies of one TypeCanon share.
+type canonTable struct {
+	aliases aliasMap // not written to once the table is made: an answer of memo holds for as long as the table
+	memo    sync.Map // string -> string, the answers of Canon
+}
+
+// aliasMap maps an alias name to its target.
+type aliasMap map[string]string
+
+// NewTypeCanon returns the TypeCanon of aliases, which maps an alias name to its target. It takes the map over: it is not to
+// be written to afterwards.
+func NewTypeCanon(aliases map[string]string) TypeCanon {
+	if len(aliases) == 0 {
+		return TypeCanon{}
+	}
+	return TypeCanon{&canonTable{aliases: aliases}}
+}
+
+// With returns the TypeCanon that has the aliases of c and those of more, which wins for a name that both have. c stays as it
+// is, and what it answered does not hold in the one returned.
+func (c TypeCanon) With(more []TypeAlias) TypeCanon {
+	if len(more) == 0 {
+		return c
+	}
+	out := map[string]string{}
+	if c.t != nil {
+		maps.Copy(out, c.t.aliases)
+	}
+	for _, a := range more {
+		out[string(a.Name)] = string(a.Target)
+	}
+	return NewTypeCanon(out)
+}
 
 // Canon is the type behind the aliases of s.
-func (m TypeCanon) Canon(s string) string {
-	if len(m) == 0 {
+func (c TypeCanon) Canon(s string) string {
+	if c.t == nil {
 		return s
 	}
-	return m.canon(s, map[string]bool{})
+	if got, ok := c.t.memo.Load(s); ok {
+		return got.(string)
+	}
+	out := c.t.aliases.canon(s, map[string]bool{})
+	c.t.memo.Store(s, out)
+	return out
 }
 
 // CanonPath is the name behind the aliases of a path: the longest prefix that is an alias is replaced, so a method or a field
 // that is named through an alias (`pkg::Alias::method`, Dart's `package:lib/lib.dart#Alias.member`) is named through its target. The
 // prefixes end before a `::`, and, in a name that has a `#` (Dart: `<library>#<Type>.<member>`), before a `.` after it: the `.` of
 // Go's `pkg.Type.method` and of a library's `lib.dart` are not where a path is cut. A name that has no alias is returned as it is.
-func (m TypeCanon) CanonPath(s string) string {
-	if len(m) == 0 {
+func (c TypeCanon) CanonPath(s string) string {
+	if c.t == nil {
 		return s
 	}
 	hash := strings.IndexByte(s, '#')
 	for end := len(s); end > 0; {
-		if t, ok := m[s[:end]]; ok && t != s[:end] {
-			return m.Canon(t) + s[end:]
+		if t, ok := c.t.aliases[s[:end]]; ok && t != s[:end] {
+			return c.Canon(t) + s[end:]
 		}
 		i := strings.LastIndex(s[:end], "::")
 		if hash >= 0 {
@@ -1165,7 +1208,7 @@ func (m TypeCanon) CanonPath(s string) string {
 }
 
 // canon resolves the aliases in the names of s: the names are what the delimiters of a type leave.
-func (m TypeCanon) canon(s string, expanding map[string]bool) string {
+func (m aliasMap) canon(s string, expanding map[string]bool) string {
 	var b strings.Builder
 	changed := false
 	for i := 0; i < len(s); {

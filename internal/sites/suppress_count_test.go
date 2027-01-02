@@ -36,7 +36,7 @@ func TestSinksAtDoesNotCountUnresolvedNamedSink(t *testing.T) {
 	known := namedNames{"f": {"body": true}}
 	named := model.Sink{Category: "xss", Named: []string{"body"}, Unless: model.Facts{ArgValue: cond}}
 	e := &entryEnv{}
-	if got := sinksAt(fn, in, false, []model.Sink{named}, nil, known, e, at, "f"); len(got) != 0 {
+	if got := sinksAt(fn, in, false, []model.Sink{named}, ir.TypeCanon{}, known, e, at, "f"); len(got) != 0 {
 		t.Fatalf("sinks = %+v, want none", got)
 	}
 	if got := e.suppressedCounts(); len(got) != 0 {
@@ -45,7 +45,7 @@ func TestSinksAtDoesNotCountUnresolvedNamedSink(t *testing.T) {
 
 	plain := model.Sink{Category: "xss", Args: []int{0}, Unless: model.Facts{ArgValue: cond}}
 	e = &entryEnv{}
-	sinksAt(fn, in, false, []model.Sink{plain}, nil, namedNames{}, e, at, "f")
+	sinksAt(fn, in, false, []model.Sink{plain}, ir.TypeCanon{}, namedNames{}, e, at, "f")
 	if got := e.suppressedCounts(); len(got) != 1 || got[0].Count != 1 {
 		t.Fatalf("suppressedCounts = %+v, want one row with count 1", got)
 	}

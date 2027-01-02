@@ -1,10 +1,6 @@
 package taint
 
-import (
-	"maps"
-
-	"github.com/yagihash/rivus/internal/ir"
-)
+import "github.com/yagihash/rivus/internal/ir"
 
 // elemName is the name of an element type as the tables of the cells of keys know it (keyindex.go, keyedelem.go): behind its
 // aliases, without the "*" of a pointer to it. An alias is the same type, so what is found out under one name (the key field, a
@@ -20,18 +16,7 @@ func elemNameOf(canon ir.TypeCanon, t ir.TypeID) elemName {
 // once: the analysis asks for it at appends.
 func (e *Engine) elemCanon() ir.TypeCanon {
 	e.elemCanonOnce.Do(func() {
-		e.elemCanonTable = e.prog.IR.CanonType()
-		if len(e.prog.IR.NamedTypes) == 0 {
-			return
-		}
-		out := maps.Clone(e.elemCanonTable)
-		if out == nil {
-			out = ir.TypeCanon{}
-		}
-		for _, n := range e.prog.IR.NamedTypes {
-			out[string(n.Name)] = string(n.Target)
-		}
-		e.elemCanonTable = out
+		e.elemCanonTable = e.prog.IR.CanonType().With(e.prog.IR.NamedTypes)
 	})
 	return e.elemCanonTable
 }
