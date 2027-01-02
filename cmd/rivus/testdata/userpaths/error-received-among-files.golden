@@ -1,0 +1,10 @@
+exit 1
+--- stderr
+rivus: project rules: .rivus/rules/p.yaml
+rivus: warning: +first.yaml: example.com/app/main.Send calls[0]: with has 2 entries but the callback has 1 parameters: the entries after the last parameter are not read
+rivus: warning: rivus/go/mine.yaml: this model or rule file of -rules takes from what rivus ships (rows cancelled: 0, rules cancelled: 1, rows replaced without all their facts: 0, rows extended with checks or moves: 0, checks added to rules: 1, places set to no source: 0); rule_files[]
+rivus: warning: 1 row(s) of your model or rule files with `match: implementations` lost a fact at every implementation that the program has to the rows of those functions themselves: (example.com/app/main.Writer).Write (+first.yaml). They are in outranked_rows of rule_files[] and project_rules[]
+rivus: warning: no loaded rule takes 1 label(s) of used_as in your model files, so they make no sink (give the rule file with -rules, or add the label to the pairs of a rule): acme/last.unreceived (zz-last.yaml:23)
+rivus: warning: 1 line(s) of your model or rule files change nothing, wholly or in the part named: extend path/filepath.Clean (+first.yaml:22: already there without it: moves arg0 -> result)
+rivus: errors/received.yaml:6: E-value: empty_when_received "URL.Nope": net/url.URL declares no field Nope
+--- stdout

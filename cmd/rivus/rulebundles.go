@@ -23,8 +23,6 @@ type ruleBundles struct {
 	signatures []modelfile.SignatureRow
 	// names are of the files that signatures, and the sets in all and their rows, know by number.
 	names ruleNames
-	// relaid says that the rules are of what relayer made last, not of the sets in all.
-	relaid bool
 	// numbers are the names that relayer knows those files by, by the place of their sets in all.
 	numbers map[int]string
 }
@@ -54,13 +52,11 @@ func (b *ruleBundles) signaturesOf(language string) []modelfile.SignatureRow {
 	return out
 }
 
-// rowNames are the names of the files that the rows of the rules in use know by number.
+// rowNames are the names of the files that the rows of the rules in use know by number. They are b.names also where the
+// files were layered again: the numbers of the order of the paths come out the same (with).
 func (b *ruleBundles) rowNames() ruleNames {
-	switch {
-	case b == nil:
+	if b == nil {
 		return ruleNames{}
-	case b.relaid:
-		return relaidRowNames
 	}
 	return b.names
 }

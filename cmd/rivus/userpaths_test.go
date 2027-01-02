@@ -20,8 +20,8 @@ import (
 // Order: the paths sort on both sides of the names that are not of the user's ("-body-replaced", "builtin:..."):
 // +first.yaml before, zz-last.yaml after.
 //
-// "#user000000" in a golden is what rivus prints today, not what it should: where the user's files are layered again (a
-// pack that comes in after the read, a signature that does not fit), the places that the rows name stay numbers.
+// No run shows the number that a layering knows a file by ("#user000000", "#file000000") in place of its path, also where
+// the user's files are layered again (a pack that comes in after the read, a signature that does not fit).
 func TestUserRulePathsInOutput(t *testing.T) {
 	t.Parallel()
 	const v10 = "github.com/go-playground/validator/v10/..."
@@ -49,6 +49,8 @@ func TestUserRulePathsInOutput(t *testing.T) {
 		{name: "query", args: append(slices.Concat([]string{"query", "-sink", "os/exec.Command"}, deps, files), "./main")},
 		{name: "models-coverage", args: append(slices.Concat([]string{"models", "coverage"}, deps, files), "./main")},
 		{name: "models-versions", args: slices.Concat([]string{"models", "versions"}, files), stderrOnly: true},
+		// items of two files that are put on no value, in rows that do meet the program
+		{name: "analyze-unused-checks", args: analyze(files, rules("unused-zz.yaml"), rules("unused-a.yaml"), []string{"-body-replaced", v10})},
 		{name: "error-two-rows", args: analyze(rules("twice-zz.yaml"), rules("twice-a.yaml"))},
 		{name: "error-unknown-label", args: analyze(rules("unknown-label.yaml"))},
 		{name: "error-project", project: "project.yaml", args: analyze()},
@@ -56,6 +58,9 @@ func TestUserRulePathsInOutput(t *testing.T) {
 		{name: "error-exit-arg-layered-once", args: analyze(rules("exit-arg.yaml"), once)},
 		{name: "error-received-layered-again", args: analyze(rules("received.yaml"))},
 		{name: "error-received-layered-once", args: analyze(rules("received.yaml"), once)},
+		// the file that is wrong is neither the first nor the last of the paths
+		{name: "error-exit-arg-among-files", args: analyze(files, rules("exit-arg.yaml"))},
+		{name: "error-received-among-files", args: analyze(files, rules("received.yaml"))},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -115,6 +120,14 @@ func (w *workspace) pinned(args ...string) string {
 		code = exit.ExitCode()
 	} else if err != nil {
 		w.t.Fatal(err)
+	}
+	// all that the run printed, not only what the golden file holds of it
+	for _, out := range []string{stderr.String(), string(stdout)} {
+		for _, number := range []string{"#user", "#file"} {
+			if strings.Contains(out, number) {
+				w.t.Errorf("rivus %v shows the number of a rule file (%s) in place of its path:\n%s", args, number, out)
+			}
+		}
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "exit %d\n--- stderr\n%s--- stdout\n", code, stderr.String())

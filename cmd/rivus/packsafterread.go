@@ -162,6 +162,5 @@ func (c *common) relayRules(rules *model.Rules) (err error) {
 	if err != nil {
 		return c.bundles.named(err)
 	}
-	c.bundles.relaid = true
 	return c.buildFrom(rules, c.bundles.with(y))
 }
