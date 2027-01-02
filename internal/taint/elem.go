@@ -403,7 +403,8 @@ func (s *state) freeElemSegs() int {
 	return 0
 }
 
-// trunc is pathTruncFree at the depth k of this function.
+// trunc is pathTruncFree at the depth k of this function. root is the root that p is below, unknownRoot where that is not
+// known; the cut does not depend on it.
 //
 // In a Dart function of the project, when -k was not given, a path without /cap: steps is cut one step deeper than k
 // and its "*" steps (maxElemSegs of them) do not count (dartTrunc): the objects of Dart are pointers, so each field
@@ -411,7 +412,7 @@ func (s *state) freeElemSegs() int {
 // field. A path with a /cap: step is cut as before: a flow through a stage that holds closures that capture closures
 // (the pipeline of the programs of rivus-bench) is found only through the cut cell, and is lost when the path is kept
 // (match_caveat falls to uncertain_miss).
-func (s *state) trunc(p string, k int) (string, bool) {
+func (s *state) trunc(root Root, p string, k int) (string, bool) {
 	if s.dartDeep() && !strings.Contains(p, "/cap:") {
 		return dartTrunc(p, k+1, maxElemSegs)
 	}

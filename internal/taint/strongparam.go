@@ -76,7 +76,7 @@ func (s *state) paramStrongs() []paramStrong {
 			if strings.Contains(p, "[") {
 				continue
 			}
-			if cut, trunc := s.trunc(p, s.k()); trunc || cut != p {
+			if cut, trunc := s.trunc(addr[0].Root, p, s.k()); trunc || cut != p {
 				continue
 			}
 			s.pstrong = append(s.pstrong, paramStrong{in, addr[0].Root, p})

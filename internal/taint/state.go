@@ -25,6 +25,10 @@ type Loc struct {
 
 func own(v *sg.Value) Root { return Root{V: v, Idx: -1} }
 
+// unknownRoot says that the root of a path is not known (trunc). It is no root of a cell: one without a value has the number of
+// a result (from 0) or excIdx.
+var unknownRoot = Root{Idx: -1}
+
 // cpos is a position (ir.Pos) in 24 bytes: the file is the number of its name
 // in the table of strings (packFile). The offset is 64 bits wide: the Rust extractor makes
 // it as line*100000+col, which does not fit in 32 bits from about the 21,475th
@@ -784,15 +788,16 @@ type cutPath struct {
 }
 
 // cutOf gives the cut of p and its normalised form. A summary written to hundreds of cells puts the same few paths into
-// them again and again; the result depends on the path and the depth only, so it is kept.
-func (s *state) cutOf(p string) (cutPath, string) {
+// them again and again; the result depends on the path and the depth only, so it is kept by those. A cut that reads root has
+// to keep it by the root too.
+func (s *state) cutOf(root Root, p string) (cutPath, string) {
 	k := s.k()
 	if c, ok := s.cutCache[p]; ok && c.k == k {
 		return c, c.norm
 	}
 	norm, _ := normPath(p)
 	c := cutPath{norm: norm, k: k}
-	c.path, c.trunc = s.trunc(norm, k)
+	c.path, c.trunc = s.trunc(root, norm, k)
 	if s.cutCache == nil {
 		s.cutCache = map[string]cutPath{}
 	}
