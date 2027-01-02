@@ -343,20 +343,20 @@ func (e *Engine) Run() *Result {
 	st.PassSizes = e.passSizes
 	st.SCCCoarsened = len(e.coarseList)
 	for _, sum := range e.summaries {
-		n, steps := 0, 0
+		n, sinks := summarySize(sum)
+		steps := 0
 		for _, o := range sum.Outputs {
-			n += len(o.Elems)
 			for _, oe := range o.Elems {
 				steps += oe.Steps.len()
 				countFlatOutput(&st, e.opts.PassStats, o.Kind, oe)
 			}
 		}
 		st.SummaryElems += n
-		st.SummarySinkReaches += len(sum.Sinks)
+		st.SummarySinkReaches += sinks
 		st.SummaryElemBytesEst += int64(n) * int64(unsafe.Sizeof(OutElem{}))
 		st.SummarySteps += steps
 		takeLargest(&st.LargestSummary, &st.LargestElems, sum.Func, n)
-		takeLargest(&st.LargestSinkSummary, &st.LargestSinkReaches, sum.Func, len(sum.Sinks))
+		takeLargest(&st.LargestSinkSummary, &st.LargestSinkReaches, sum.Func, sinks)
 	}
 	if u, funcs, outputs := e.outLimitRecord(); u != nil {
 		st.OutWidenedFuncs, st.OutWidenedOutputs = funcs, outputs

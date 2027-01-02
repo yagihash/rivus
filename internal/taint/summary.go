@@ -282,6 +282,7 @@ func (s *state) summarize() *Summary {
 	for _, k := range keys {
 		sum.Sinks = append(sum.Sinks, s.sinkReaches[k])
 	}
+	sum.Sinks = s.rowWriteWays(sum.Sinks)
 	sum.Opaque = s.opaqueParams()
 	sum.Had = s.hadParams()
 	for p := range s.limited {
