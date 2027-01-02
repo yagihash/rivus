@@ -2,12 +2,12 @@
 // The cases are named after the function that has the source; the name ends in F (a finding: the flow is real, and must stay),
 // C (no finding: the flow is not real, and rivus sees it) or X (a finding that the flow does not justify: a known false positive that
 // is still reported; the change that removes it renames its case to C).
-// The topic of an event is written through a dynamic receiver after the event is made: the field is not decided.
+// The topic of an event is what the source gave: not a constant.
 // (cmd/rivus/dart_topic_test.go)
-import 'lib.dart';
+import 'package:topic_source/lib.dart';
 
 class Event {
-  String topic;
+  final String topic;
   final String text;
   Event(this.topic, this.text);
 }
@@ -50,31 +50,14 @@ class Bus {
   }
 }
 
-// the topic is changed through a dynamic receiver, to the subscriber's: the flow is real (the field is not final, so the write runs)
-void retag(dynamic e, String t) {
-  e.topic = t;
-}
-
-void dynamicWriteF(String t) {
+// the topic is what the source gave, as the text is: it may be the subscriber's
+void sourceTopicF() {
+  final s = source();
   final b = Bus();
   b.subscribe('a', SinkSub());
-  final ev = Event('z', source());
-  retag(ev, t);
-  b.dispatch(ev);
-}
-
-// the topic is read through a dynamic receiver
-void dynamicReadF() {
-  final b = Bus();
-  b.subscribe('a', SinkSub());
-  final ev = Event('a', source());
-  final dynamic d = ev;
-  if (d.topic == 'a') {
-    b.dispatch(ev);
-  }
+  b.dispatch(Event(s, s));
 }
 
 void main(List<String> args) {
-  dynamicWriteF(args.first);
-  dynamicReadF();
+  sourceTopicF();
 }

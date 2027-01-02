@@ -22,6 +22,7 @@ func mergeProgram(merged, p *ir.Program, alone bool) {
 	merged.TypeAliases = append(merged.TypeAliases, p.TypeAliases...)
 	merged.Instances = append(merged.Instances, p.Instances...)
 	merged.NamedTypes = append(merged.NamedTypes, p.NamedTypes...)
+	merged.WholeModules = append(merged.WholeModules, p.WholeModules...)
 	merged.BoxedWrites = append(merged.BoxedWrites, p.BoxedWrites...)
 	merged.Globals = append(merged.Globals, p.Globals...)
 	merged.Texts = append(merged.Texts, p.Texts...)

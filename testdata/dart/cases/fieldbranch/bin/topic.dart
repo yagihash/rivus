@@ -1,8 +1,8 @@
 // Branches on a field that only holds constants of the program: the side that no store can take reaches no sink. Each way a
 // field may be written where no store is seen is a pair with a finding that stays. The cases are named after the function
-// that has the source; the name ends in F (a finding) or C (none). A program (main), so that nothing outside it writes a
-// field. (cmd/rivus/dart_fieldbranch_test.go)
-import 'lib.dart';
+// that has the source; the name ends in F (a finding) or C (none). A program in bin/, which no other package can import, so that
+// nothing outside it writes a field. (cmd/rivus/dart_fieldbranch_test.go)
+import 'package:fieldbranch/lib.dart';
 
 class Off {
   final bool v;
@@ -150,7 +150,19 @@ void childF() {
   childRun(o, source());
 }
 
+class Kept {
+  bool open = false;
+}
+
+void keptRun(Kept k, String s) {
+  if (k.open) sink(s);
+}
+
+// the object is made before: that the field is public says nothing in a program
+void keptC(Kept k) => keptRun(k, source());
+
 void main() {
+  keptC(Kept());
   omittedC();
   writtenFalseC();
   writtenTrueF();

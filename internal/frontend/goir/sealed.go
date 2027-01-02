@@ -46,6 +46,10 @@ type reachSet struct {
 	structs map[string]bool
 	// exportedOnly leaves out what is behind an unexported field that is not embedded
 	exportedOnly bool
+	// written walks what code that imports the package can name as it is declared, and not what reflection can do: it also
+	// takes generic methods and the constraints of type parameters, and walks a generic type once, as declared, with its
+	// type arguments (the instances of a generic method have no end).
+	written bool
 	// dataOnly leaves out the methods; elems and pointees are then the names of the elements of the slices and arrays and of
 	// what the pointers reached point to
 	dataOnly        bool
@@ -161,9 +165,17 @@ func (w *reachSet) reach(t types.Type) {
 	case *types.Alias:
 		w.reach(types.Unalias(t))
 	case *types.Named:
+		if w.written && t.TypeArgs().Len() > 0 {
+			for i := range t.TypeArgs().Len() {
+				w.reach(t.TypeArgs().At(i))
+			}
+			w.reach(t.Origin())
+			return
+		}
 		if _, ok := t.Underlying().(*types.Struct); ok {
 			w.structs[typeString(t)] = true
 		}
+		w.constraints(t.TypeParams())
 		w.reach(t.Underlying())
 		for i := 0; !w.dataOnly && i < t.NumMethods(); i++ {
 			w.method(t.Method(i))
@@ -172,7 +184,19 @@ func (w *reachSet) reach(t types.Type) {
 		for i := 0; !w.dataOnly && i < t.NumMethods(); i++ {
 			w.method(t.Method(i))
 		}
+		for i := 0; w.written && i < t.NumEmbeddeds(); i++ {
+			w.reach(t.EmbeddedType(i))
+		}
+	case *types.Union:
+		for i := range t.Len() {
+			w.reach(t.Term(i).Type())
+		}
+	case *types.TypeParam:
+		if w.written {
+			w.reach(t.Constraint())
+		}
 	case *types.Signature:
+		w.constraints(t.TypeParams())
 		for _, tuple := range []*types.Tuple{t.Params(), t.Results()} {
 			for i := range tuple.Len() {
 				w.reach(tuple.At(i).Type())
@@ -201,6 +225,14 @@ func (w *reachSet) reach(t types.Type) {
 	}
 }
 
+// constraints reaches what the type parameters are constrained by, also of one that nothing names: a type of the code
+// that imports may satisfy it, and is handed what its methods take. Only on a walk of what is written.
+func (w *reachSet) constraints(params *types.TypeParamList) {
+	for i := 0; w.written && i < params.Len(); i++ {
+		w.reach(params.At(i))
+	}
+}
+
 // note keeps the name of t in the set, where the set is kept.
 func (w *reachSet) note(set map[string]bool, t types.Type) {
 	if set != nil {
@@ -216,7 +248,7 @@ func reflectCalls(m *types.Func) bool {
 
 // method reaches what a method that reflection can call takes and gives back.
 func (w *reachSet) method(m *types.Func) {
-	if reflectCalls(m) {
+	if reflectCalls(m) || w.written && m.Exported() {
 		w.reach(m.Type())
 	}
 }

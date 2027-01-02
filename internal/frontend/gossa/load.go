@@ -160,6 +160,9 @@ type Program struct {
 	MainModule string
 	GoVersions map[string]string
 
+	// WholeModules are the main modules whose every package was asked for (wholeModules).
+	WholeModules []string
+
 	// OwnPkgs are the packages that were loaded from source, as opposed to
 	// their dependencies.
 	OwnPkgs []*ssa.Package
@@ -413,6 +416,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	p.ModuleVersions = moduleVersions(pkgs)
 	p.PackageModules = packageModules(pkgs)
 	p.MainModule, p.GoVersions = goVersions(pkgs)
+	p.WholeModules = wholeModules(absDir, patterns, pkgs)
 	if !opts.Tests {
 		p.TestFilesSkipped = countTestFiles(pkgs)
 	}

@@ -7,11 +7,11 @@ import (
 )
 
 // A side of a branch that no store of the field can take reaches no sink; a field that may be written where no store is seen
-// keeps both (testdata/dart/cases/fieldbranch, fieldbranch_lib for a library, and fieldbranch_erased and fieldbranch_mirrors for what
-// opens every class: a case is a function with a source; F must be found, C must not).
+// keeps both (testdata/dart/cases/fieldbranch for a program, fieldbranch_lib for a library beside one, and fieldbranch_erased and
+// fieldbranch_mirrors for what opens every class: a case is a function with a source; F must be found, C must not).
 func TestDartBranchOnAFieldThatOnlyHoldsConstants(t *testing.T) {
 	t.Parallel()
-	for name, least := range map[string]int{"fieldbranch": 9, "fieldbranch_lib": 5, "fieldbranch_erased": 1, "fieldbranch_mirrors": 1} {
+	for name, least := range map[string]int{"fieldbranch": 9, "fieldbranch_lib": 6, "fieldbranch_erased": 1, "fieldbranch_mirrors": 1} {
 		t.Run(name, func(t *testing.T) { t.Parallel(); runDartFieldBranch(t, name, least) })
 	}
 }

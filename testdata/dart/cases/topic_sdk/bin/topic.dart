@@ -3,7 +3,7 @@
 // A method that a class implements for a type of the SDK (`Sink.add`) is called by the SDK with what no call in the program passes:
 // the topic it is given is not the constants of the calls we see (the control is topic_sdk_control).
 // (cmd/rivus/dart_topic_test.go)
-import 'lib.dart';
+import 'package:topic_sdk/lib.dart';
 
 class Event {
   final String topic;

@@ -1,7 +1,6 @@
 package taint
 
 import (
-	"go/token"
 	"slices"
 	"strings"
 
@@ -13,14 +12,14 @@ import (
 //   - a store through its address (poisoned);
 //   - reflection, unsafe and code whose body is not read (Go: TypeInfo.Writes, told by the extractor, which knows the underlying
 //     types; Dart: an object given to a call that is neither read nor of the SDK, or to dart:mirrors);
-//   - the code that uses a library, which may set a public field of any value it is handed, whatever the type is named.
+//   - the code that uses a library, which may set a public field of any value it is handed (outward.go).
 // A file read into an object by the program's own code (fromJson) stores what it read, and that is a store that is not a constant.
 
 // goFieldSet is the constants of the field of a Go struct: what the stores write, and the zero value, which any value made
 // without naming the field holds.
 func (c *fieldConsts) goFieldSet(typ, field string, depth int) constSet {
 	ti := c.goTypes[typ]
-	if ti == nil || ti.Writes != ir.WritesSealed || c.poisoned[field] || c.goAddressed[fieldKey{typ, field}] || c.writtenOutside(ir.LangGo, field) {
+	if ti == nil || ti.Writes != ir.WritesSealed || c.poisoned[field] || c.goAddressed[fieldKey{typ, field}] || c.outward.writes(ir.LangGo, typ, field) {
 		return constTop
 	}
 	var declared *ir.FieldInfo
@@ -69,19 +68,6 @@ func goZero(typ string, stored constSet) (string, bool) {
 	}
 	z, ok := zeros[kind]
 	return z, ok
-}
-
-// writtenOutside says whether code that uses the program as a library may write the field: there is no place where the program
-// starts, and the field is public (Go exports an upper-case name, Dart hides one that begins with "_"). The name of the type
-// does not matter: an exported function may hand out a value of an unexported one.
-func (c *fieldConsts) writtenOutside(lang ir.Lang, field string) bool {
-	if c.starts {
-		return false
-	}
-	if lang == ir.LangDart {
-		return !strings.HasPrefix(field, "_")
-	}
-	return token.IsExported(field)
 }
 
 // openToUnread marks the classes that a Dart call gives to code that may write their fields: a function that is not read and
