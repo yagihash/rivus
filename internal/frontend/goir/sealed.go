@@ -175,6 +175,7 @@ func (w *reachSet) reach(t types.Type) {
 		if _, ok := t.Underlying().(*types.Struct); ok {
 			w.structs[typeString(t)] = true
 		}
+		w.constraints(t.TypeParams())
 		w.reach(t.Underlying())
 		for i := 0; !w.dataOnly && i < t.NumMethods(); i++ {
 			w.method(t.Method(i))
@@ -195,6 +196,7 @@ func (w *reachSet) reach(t types.Type) {
 			w.reach(t.Constraint())
 		}
 	case *types.Signature:
+		w.constraints(t.TypeParams())
 		for _, tuple := range []*types.Tuple{t.Params(), t.Results()} {
 			for i := range tuple.Len() {
 				w.reach(tuple.At(i).Type())
@@ -220,6 +222,14 @@ func (w *reachSet) reach(t types.Type) {
 				w.reach(f.Type())
 			}
 		}
+	}
+}
+
+// constraints reaches what the type parameters are constrained by, also of one that nothing names: a type of the code
+// that imports may satisfy it, and is handed what its methods take. Only on a walk of what is written.
+func (w *reachSet) constraints(params *types.TypeParamList) {
+	for i := 0; w.written && i < params.Len(); i++ {
+		w.reach(params.At(i))
 	}
 }
 

@@ -31,6 +31,8 @@ type Of struct{ A int }
 type Generic struct{ A int }
 type Constraint struct{ A int }
 type Argument struct{ A int }
+type OfFunc struct{ A int }
+type OfType struct{ A int }
 
 func F() Own { return Own{} }
 `,
@@ -64,6 +66,11 @@ type Box[X any] struct{ V X }
 func (Box[X]) Next[Y any]() Box[[]X] { return Box[[]X]{} }
 
 var B Box[*p.Argument]
+
+// the type parameter is named by nothing
+func Do[X interface{ Set(*p.OfFunc) }]() {}
+
+type Unused[X interface{ Set(*p.OfType) }] struct{}
 
 func private() p.Private { return p.Private{} }
 `,
