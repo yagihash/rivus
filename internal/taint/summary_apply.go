@@ -27,7 +27,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		n.CoarsenedSCC = sum.Coarse.info
 		notes = appendNote(notes, n)
 	}
-	argv := append(cc.paramOperands(fn), bindings...)
+	argv := cc.paramValues(fn, bindings)
 	if want := len(fn.Params) + len(fn.FreeVars); len(argv) < want && len(bindings) == 0 && len(argv)+len(fn.FreeVars) == want {
 		if called := s.capCall(cc, fn); called != nil && s.cutsCaptures() {
 			if s.eng.usesCaptures(sum, len(fn.Params)) {
