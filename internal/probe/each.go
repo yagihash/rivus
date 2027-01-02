@@ -19,6 +19,10 @@ type Limits struct {
 	Package time.Duration
 	// Memory is the memory in bytes that the process of one package may hold. Zero: none.
 	Memory uint64
+	// Until is the time after which no further package is begun (NotStarted). Zero: none.
+	Until time.Time
+	// Have are the reports of an earlier run, by package: they are taken as they are and their packages not probed.
+	Have map[string]PackageReport
 }
 
 // memoryExit is the exit code of a child that reached Limits.Memory.
@@ -33,6 +37,10 @@ const (
 	OutOfTime   Outcome = "time limit"
 	OutOfMemory Outcome = "memory limit"
 	Failed      Outcome = "failed"
+	// NotLoaded is a package that the go command cannot load in the directory: a module that is missing, for one.
+	NotLoaded Outcome = "not loaded"
+	// NotStarted is a package that was not begun (Limits.Until).
+	NotStarted Outcome = "not started"
 )
 
 // Unfinished is how a process that did not end with a report ended.
@@ -56,6 +64,20 @@ type PackageReport struct {
 	// Err says what went wrong when the outcome is Failed.
 	Err    string
 	Report *Report
+}
+
+// Check says what keeps r, read back from where a run wrote it, from being the report of a package that a run ended:
+// the outcome has to be one of those, with a Report exactly when it is Done.
+func (r PackageReport) Check() error {
+	switch r.Outcome {
+	case Done, OutOfTime, OutOfMemory, Failed, NotLoaded:
+	default:
+		return fmt.Errorf("no outcome of a package: %q", r.Outcome)
+	}
+	if (r.Report != nil) != (r.Outcome == Done) {
+		return fmt.Errorf("outcome %q with a report: %t", r.Outcome, r.Report != nil)
+	}
+	return nil
 }
 
 // job is what a child is given.
@@ -97,7 +119,10 @@ func Each(ctx context.Context, cfg Config, lim Limits, command []string, done fu
 		}
 		sets = append(sets, user...)
 	}
-	symbols := rowSymbols(sets)
+	symbols, err := expandMajors(ctx, cfg.Dir, rowSymbols(sets))
+	if err != nil {
+		return nil, err
+	}
 	pkgs := cfg.Packages
 	if len(pkgs) == 0 {
 		for p := range symbols {
@@ -113,12 +138,27 @@ func Each(ctx context.Context, cfg Config, lim Limits, command []string, done fu
 		if len(symbols[p]) == 0 {
 			return nil, fmt.Errorf("probe: no row names a function of %q", p)
 		}
+		if had, ok := lim.Have[p]; ok {
+			if !slices.Equal(had.Symbols, symbols[p]) {
+				return nil, fmt.Errorf("probe: the earlier report of %q is of other rows: probe it again", p)
+			}
+			out = append(out, had)
+			continue
+		}
+		if !lim.Until.IsZero() && !time.Now().Before(lim.Until) {
+			out = append(out, PackageReport{Package: p, Symbols: symbols[p], Outcome: NotStarted})
+			continue
+		}
 		one := cfg
 		one.Packages, one.Unrowed, one.Rows = nil, p, symbols[p]
 		r := PackageReport{Package: p, Symbols: symbols[p]}
 		if p == "" {
 			// a built-in of the language (`(error).Error`) is of no package and has no body
 			r.Outcome, r.Report = Done, &Report{NoBody: symbols[p]}
+		} else if missing, err := loadable(ctx, cfg.Dir, p); err != nil {
+			r.Outcome, r.Err = Failed, err.Error()
+		} else if missing != nil {
+			r.Outcome, r.Err = NotLoaded, missing.Error()
 		} else {
 			r = probePackage(ctx, one, lim, command)
 			if r.Report != nil && ctx.Err() == nil {
