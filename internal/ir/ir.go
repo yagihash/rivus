@@ -22,7 +22,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/17"
+const SchemaVersion = "rivus.ir/18"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -826,6 +826,16 @@ type TypeInfo struct {
 	// Writes says where the fields of the type may be written. Only the Go extractor tells it. It runs in the process: it is
 	// not part of the stream.
 	Writes FieldWrites `json:"-"`
+	// Underlying is set only in Declarations, for a DefinedType, which has no supertypes and no fields.
+	Underlying TypeID `json:"-"`
+}
+
+// DefinedType says what a named type that is no struct is declared as (Go's `type S []T`, `type kind uint8`): the slice,
+// map, array, pointer, channel, basic, function or interface type that its values are. A generic type, and one declared in
+// a function, is not listed. Only the Go extractor writes it.
+type DefinedType struct {
+	ID         TypeID `json:"id"`
+	Underlying TypeID `json:"underlying"`
 }
 
 // FieldWrites says which code may write the fields of a struct type, from the least to the most that is known.
@@ -873,6 +883,10 @@ type Program struct {
 	// kept apart from Types: they only say that a field a rule names is declared, where the program never uses its name. The Go
 	// extractor runs in the process: they are not part of the stream.
 	LibraryTypes []TypeInfo `json:"-"`
+	// DefinedTypes are the named types that are no struct, and LibraryDefinedTypes those of the packages of LibraryTypes,
+	// which are not part of the stream either. Both are asked through Declarations.Underlying.
+	DefinedTypes        []DefinedType `json:"defined_types,omitempty"`
+	LibraryDefinedTypes []DefinedType `json:"-"`
 	// Globals are the package variables the functions use.
 	Globals []Global `json:"globals,omitempty"`
 	// TypeAliases are the names that stand for another type (Go's `type A = B`).

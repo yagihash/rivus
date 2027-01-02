@@ -27,12 +27,13 @@ type header struct {
 }
 
 type record struct {
-	Kind   string           `json:"kind"`
-	Func   *Func            `json:"func,omitempty"`
-	Impls  *Implementations `json:"implementations,omitempty"`
-	Global *Global          `json:"global,omitempty"`
-	Type   *TypeInfo        `json:"type,omitempty"`
-	Alias  *TypeAlias       `json:"type_alias,omitempty"`
+	Kind    string           `json:"kind"`
+	Func    *Func            `json:"func,omitempty"`
+	Impls   *Implementations `json:"implementations,omitempty"`
+	Global  *Global          `json:"global,omitempty"`
+	Type    *TypeInfo        `json:"type,omitempty"`
+	Defined *DefinedType     `json:"defined_type,omitempty"`
+	Alias   *TypeAlias       `json:"type_alias,omitempty"`
 
 	Text      *TextGroup `json:"text,omitempty"`
 	CallText  *CallText  `json:"call_text,omitempty"`
@@ -52,6 +53,7 @@ const (
 	recImpls   = "implementations"
 	recGlobal  = "global"
 	recType    = "type"
+	recDefined = "defined_type"
 	recAlias   = "type_alias"
 	recText    = "text"
 	recCall    = "call_text"
@@ -88,6 +90,11 @@ func Write(w io.Writer, p *Program) error {
 	}
 	for i := range p.Types {
 		if err := enc.Encode(record{Kind: recType, Type: &p.Types[i]}); err != nil {
+			return err
+		}
+	}
+	for i := range p.DefinedTypes {
+		if err := enc.Encode(record{Kind: recDefined, Defined: &p.DefinedTypes[i]}); err != nil {
 			return err
 		}
 	}
@@ -260,6 +267,11 @@ func decodeFuncs(r io.Reader, fn func(*Func) error) (*Program, error) {
 			p.Impls = append(p.Impls, *rec.Impls)
 		case rec.Kind == recType && rec.Type != nil:
 			p.Types = append(p.Types, *rec.Type)
+		case rec.Kind == recDefined && rec.Defined != nil:
+			if rec.Defined.ID == "" || rec.Defined.Underlying == "" {
+				return nil, fmt.Errorf("ir: record %d: a defined_type needs its id and its underlying type", n)
+			}
+			p.DefinedTypes = append(p.DefinedTypes, *rec.Defined)
 		case rec.Kind == recAlias && rec.Alias != nil:
 			p.TypeAliases = append(p.TypeAliases, *rec.Alias)
 		case rec.Kind == recGlobal && rec.Global != nil:

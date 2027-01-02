@@ -16,6 +16,8 @@ func mergeProgram(merged, p *ir.Program, alone bool) {
 	merged.Impls = append(merged.Impls, p.Impls...)
 	merged.Types = append(merged.Types, p.Types...)
 	merged.LibraryTypes = append(merged.LibraryTypes, p.LibraryTypes...)
+	merged.DefinedTypes = append(merged.DefinedTypes, p.DefinedTypes...)
+	merged.LibraryDefinedTypes = append(merged.LibraryDefinedTypes, p.LibraryDefinedTypes...)
 	// the other names an extractor gives an item besides where it is defined: the rules are read through them (model.Rules.Fit)
 	merged.TypeAliases = append(merged.TypeAliases, p.TypeAliases...)
 	merged.Instances = append(merged.Instances, p.Instances...)
