@@ -159,7 +159,6 @@ func methodValueNotToldF() {
 	flushTo(pickOut(), lib.Source())
 }
 
-
 // A value that is one of two method values.
 func methodValueMergedF() {
 	a := &Ix{out: A{}}
