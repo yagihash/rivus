@@ -15,8 +15,8 @@ func TestDiffWarnsOfOtherRemovals(t *testing.T) {
 		name string
 		of   func([]RuleFileSummary) *Report
 	}{
-		{"project rule files", func(f []RuleFileSummary) *Report { return &Report{ProjectRules: f} }},
-		{"rule files of -rules", func(f []RuleFileSummary) *Report { return &Report{RuleFiles: f} }},
+		{"project model or rule files", func(f []RuleFileSummary) *Report { return &Report{ProjectRules: f} }},
+		{"model or rule files of -rules", func(f []RuleFileSummary) *Report { return &Report{RuleFiles: f} }},
 	} {
 		of := func(r model.Removals) *Report { return place.of([]RuleFileSummary{{File: "p.yaml", Removals: r}}) }
 		none := of(model.Removals{})

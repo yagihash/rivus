@@ -49,7 +49,7 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 	if modelled {
 		s.applyModel(x)
 	} else {
-		s.unmodeled(x, s.newNote(cc.in, KindUnmodeledLibraryCall, "the body of the "+unit+" is not read (a rule file declares that its models stand for it) and the model has no row for the function, which is given to "+cc.sym+" and called by it", sym))
+		s.unmodeled(x, s.newNote(cc.in, KindUnmodeledLibraryCall, "the body of the "+unit+" is not read (a model file or a flag declares that the models stand for it) and the model has no row for the function, which is given to "+cc.sym+" and called by it", sym))
 	}
 	if len(rd.ret) > 0 {
 		src := []Loc{{x.roots[0], ""}}
