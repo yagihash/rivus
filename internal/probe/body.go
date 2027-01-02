@@ -166,28 +166,12 @@ func (b *bodies) of(t target) body {
 
 // incomplete is a function among fn and what it reaches whose summary may miss flows, "" when there is none.
 func (b *bodies) incomplete(fn *sg.Func) string {
-	seen := map[*sg.Func]bool{fn: true}
-	work := []*sg.Func{fn}
-	visit := func(f *sg.Func) {
-		if f != nil && !seen[f] {
-			seen[f] = true
-			work = append(work, f)
+	first := ""
+	// what is reached is what the batch was made of (sg.Program.Reach); the first by ID, as a map has no order
+	for f := range b.graph.Reach(fn) {
+		if (b.eng.Incomplete(f) || b.unfinished[f.ID]) && (first == "" || f.ID < first) {
+			first = f.ID
 		}
 	}
-	for len(work) > 0 {
-		f := work[len(work)-1]
-		work = work[:len(work)-1]
-		if b.eng.Incomplete(f) || b.unfinished[f.ID] {
-			return f.ID
-		}
-		for _, bl := range f.Blocks {
-			for _, in := range bl.Instrs {
-				visit(in.Static)
-				for _, c := range in.CandidateFns {
-					visit(c)
-				}
-			}
-		}
-	}
-	return ""
+	return first
 }
