@@ -51,6 +51,24 @@ func TestClassifyCallsLateInitializer(t *testing.T) {
 		{"a reader that ran by a convention only", []CallTruth{build, {Fixture: "fx", Site: p(13), Callee: p(19), Name: "read", Implicit: true, Kind: "std-callback"}},
 			[]CallEdge{made(21, 3, "p#read", "C.x$init"), user(3, 2, "p#C.x$init", "other")},
 			map[CallClass]int{CallEdgeFound: 1, CallImplicitEdge: 1, CallExtra: 1}},
+		// the read of the line has lost its call of the initializer, and another read that ran still has one: the line does not take the edge inside
+		{"the call of the initializer at the read of the line is lost", []CallTruth{build, read, lazy},
+			[]CallEdge{made(21, 3, "p#main", "C.x$init"), user(3, 1, "p#C.x$init", "describe")},
+			map[CallClass]int{CallEdgeFound: 2, CallImplicitNoEdge: 1, CallExtra: 1}},
+		{"the call is lost, and the read is on the line of the declaration", []CallTruth{build, read, {Fixture: "fx", Site: p(3), Callee: p(1), Name: "describe", Implicit: true, Kind: "lazy-init", Stmt: p(3)}},
+			[]CallEdge{made(21, 3, "p#main", "C.x$init"), user(3, 1, "p#C.x$init", "describe")},
+			map[CallClass]int{CallEdgeFound: 2, CallImplicitNoEdge: 1, CallExtra: 1}},
+		{"the call between two initializers is lost", []CallTruth{build, read, lazy},
+			[]CallEdge{made(20, 4, "p#read", "C.y$init"), made(21, 3, "p#main", "C.x$init"), user(3, 1, "p#C.x$init", "describe")},
+			map[CallClass]int{CallEdgeFound: 2, CallImplicitNoEdge: 1, CallExtra: 1}},
+		// a function of the fixture that has the name of an initializer is not one: what a `late` local of it calls is the line's
+		{"a late local in a function of the user named a$init", []CallTruth{build, read, lazy, {Fixture: "fx", Site: p(13), Callee: p(2), Name: "a$init"}},
+			[]CallEdge{user(13, 2, "p#main", "a$init"), user(3, 1, "p#a$init", "describe")},
+			map[CallClass]int{CallEdgeFound: 3, CallImplicitEdge: 1}},
+		// a line that was read from the source says of no read that it ran
+		{"a static line at the read", []CallTruth{{Fixture: "fx", Site: p(20), Callee: p(1), Name: "describe", Implicit: true, Kind: "lazy-init", Stmt: p(3), Derived: derivedStatic}},
+			[]CallEdge{made(20, 3, "p#read", "C.x$init"), user(3, 2, "p#C.x$init", "other")},
+			map[CallClass]int{CallStaticSilentMiss: 1}},
 		// a closure has no symbol either: its call is a call
 		{"a closure", []CallTruth{build, read, lazy}, append([]CallEdge{made(12, 2, "p#main", "main$1")}, inCtor...),
 			map[CallClass]int{CallEdgeFound: 2, CallImplicitEdge: 1, CallExtra: 1}},

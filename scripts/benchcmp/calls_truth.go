@@ -34,6 +34,9 @@ const derivedStatic = "static"
 // derivedSite is the value of `derived` of a line that a run saw, with the site taken from the source.
 const derivedSite = "site"
 
+// observed says whether a run saw the call of the line: a line that was read from the source is not a call that ran.
+func (t CallTruth) observed() bool { return t.Derived != derivedStatic }
+
 // ID is the callee as the line of the ground truth writes it ("fixture.go:5:6 first").
 func (t CallTruth) ID() string { return fmt.Sprintf("%s %s", t.Callee, t.Name) }
 
