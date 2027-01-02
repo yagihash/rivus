@@ -6,7 +6,13 @@ package taint
 // point iteration are of this kind, and a reason is the largest thing made.
 // m is the mark with which it arrives: it may lower the mark of the entry.
 func (s *state) plainExists(l Loc, e Elem, from ref, hasFrom bool, m flowMark) bool {
-	t := s.targetOf(l, e, false)
+	p := s.placeOf(l)
+	return s.plainExistsAt(&p, e, from, hasFrom, m)
+}
+
+// plainExistsAt is plainExists for a location that is placed already.
+func (s *state) plainExistsAt(p *place, e Elem, from ref, hasFrom bool, m flowMark) bool {
+	t := s.targetAt(p, e, false)
 	if t.numeric {
 		return false // add has something to say about it
 	}

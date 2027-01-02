@@ -31,3 +31,28 @@ func (s *state) placeAll(ls []Loc) []place {
 	}
 	return out
 }
+
+// placeBelow is the place of the last location asked for below dst. A copy asks for one at each element that it reads,
+// and the elements of one cell come one after another, with the same path below the source (collect).
+//
+// The place may be kept while the copy adds to the cells, and for any order of the elements (which only says how often
+// it is found again). What placeOf reads is the location, the type of its root and what the state was made with
+// (function, depth of the cut, options, declared types): an add changes none of it. The set and the count of the cell
+// that targetAt fills in are the ones that an add fills in place, and what is not there yet is looked up again, so a
+// cell that the copy itself makes, or fills past maxCellElems, is seen at the next element.
+type placeBelow struct {
+	dst   Loc
+	asked bool
+	rel   string
+	loc   Loc
+	p     place
+}
+
+// place is the location at rel below dst and its place.
+func (b *placeBelow) place(s *state, rel string) (Loc, *place) {
+	if !b.asked || b.rel != rel {
+		b.asked, b.rel, b.loc = true, rel, Loc{b.dst.Root, b.dst.Path + rel}
+		b.p = s.placeOf(b.loc)
+	}
+	return b.loc, &b.p
+}

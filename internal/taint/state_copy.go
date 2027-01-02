@@ -24,6 +24,7 @@ func (s *state) copyLocFiltered(src, dst Loc, w func(f found) *why, withParams b
 // copyLocSkipping is copyLocFiltered that says whether what it copies was read by a key (mapCell: the hop's note says the
 // cell is not the union of the elements).
 func (s *state) copyLocSkipping(src, dst Loc, w func(f found) *why, withParams bool, skip func(f found) bool, mapCell bool) {
+	at := placeBelow{dst: dst}
 	for _, f := range s.collect(src) {
 		if skip != nil && skip(f) {
 			continue
@@ -51,9 +52,9 @@ func (s *state) copyLocSkipping(src, dst Loc, w func(f found) *why, withParams b
 				rel = shiftIdx(rel, s.shiftAt)
 			}
 		}
-		dl := Loc{dst.Root, dst.Path + rel}
+		dl, dp := at.place(s, rel)
 		f.E = s.carried(f)
-		if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true, s.markOf(f)) {
+		if s.plainExistsAt(dp, f.E, ref{f.Cell, f.Orig}, true, s.markOf(f)) {
 			continue
 		}
 		note := s.withContainerNote
