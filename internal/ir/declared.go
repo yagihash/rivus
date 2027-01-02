@@ -11,7 +11,7 @@ const (
 	DeclNo
 )
 
-// Declarations are the listed types (Program.Types) by their ID.
+// Declarations are the listed types (Program.Types, and Program.DefinedTypes where Program.Declarations made it) by their ID.
 type Declarations map[string]*TypeInfo
 
 // Undeclared walks the names of a field down from the type t, through pointers, and gives the first type that is listed
@@ -46,6 +46,16 @@ func (d Declarations) Info(id, name string) *FieldInfo {
 	return nil // a Go type has no supertypes, and only Go says Func
 }
 
+// Underlying is what the named type id, which is no struct, is declared as. ok is false where the listed types do not tell:
+// for a struct (Field asks for its fields), a generic type or an instance of one, a type declared in a function, and any
+// other type that is not listed. id has no aliases in it (TypeCanon); what is returned may.
+func (d Declarations) Underlying(id string) (t TypeID, ok bool) {
+	if ti := d[id]; ti != nil && ti.Underlying != "" {
+		return ti.Underlying, true
+	}
+	return "", false
+}
+
 // Field looks for the field in the type id and in what it extends, and gives its declared type.
 func (d Declarations) Field(id, name string) (TypeID, Declared) {
 	return d.field(id, name, map[string]bool{})
@@ -53,7 +63,7 @@ func (d Declarations) Field(id, name string) (TypeID, Declared) {
 
 func (d Declarations) field(id, name string, seen map[string]bool) (TypeID, Declared) {
 	ti := d[id]
-	if ti == nil {
+	if ti == nil || ti.Underlying != "" {
 		return "", DeclUntold
 	}
 	seen[id] = true
@@ -81,6 +91,11 @@ func (d Declarations) field(id, name string, seen map[string]bool) (TypeID, Decl
 // those of the packages none of whose functions was.
 func (p *Program) Declarations() Declarations {
 	d := Declarations{}
+	for _, list := range [][]DefinedType{p.LibraryDefinedTypes, p.DefinedTypes} {
+		for _, t := range list {
+			d[string(t.ID)] = &TypeInfo{ID: t.ID, Underlying: t.Underlying}
+		}
+	}
 	for i := range p.LibraryTypes {
 		d[string(p.LibraryTypes[i].ID)] = &p.LibraryTypes[i]
 	}
