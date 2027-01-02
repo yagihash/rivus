@@ -826,6 +826,10 @@ type TypeInfo struct {
 	// Writes says where the fields of the type may be written. Only the Go extractor tells it. It runs in the process: it is
 	// not part of the stream.
 	Writes FieldWrites `json:"-"`
+	// ModuleOnly says that only the code of its module is handed a value of the struct: it is declared under internal/ of
+	// a module that was read as a whole, and nothing that can be imported gives a way to it. Only the Go extractor tells
+	// it. It runs in the process: it is not part of the stream.
+	ModuleOnly bool `json:"-"`
 	// Underlying is set only in Declarations, for a DefinedType, which has no supertypes and no fields.
 	Underlying TypeID `json:"-"`
 }

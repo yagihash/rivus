@@ -28,3 +28,12 @@ func check(c *Config, s string) {
 		exec.Command("sh", "-c", s).Run() // found: a field of a type that the library hands out
 	}
 }
+
+// Own is handed to nothing outside the module: no one else can set its field.
+type Own struct{ Raw bool }
+
+func Keep(o *Own, s string) {
+	if o.Raw {
+		exec.Command("sh", "-c", s).Run() // unreached in a whole module: a field of a type that stays in the module
+	}
+}

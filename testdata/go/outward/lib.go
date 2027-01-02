@@ -54,4 +54,5 @@ func Default(r *http.Request) {
 	level(newLevel(false), r.FormValue("q"))
 	run.Run(run.NewOpts(false), r.FormValue("q"))
 	run.Check(&Config{}, r)
+	run.Keep(&run.Own{}, r.FormValue("q"))
 }

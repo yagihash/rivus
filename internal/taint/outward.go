@@ -14,21 +14,27 @@ import (
 // package import; a main in one unit says nothing of another. Whatever is not known to be out of reach is within it.
 //
 //   - Go: nothing can import a main package. Only the module can import a package under internal/, so its functions are
-//     all called by what is read when every package of the module is. Its fields are still written from outside: a
-//     package of the module may hand out, or name by an alias, a type that is declared there.
+//     all called by what is read when every package of the module is. The fields of a type declared there are written
+//     from outside too when a package that can be imported hands the type out, or names it by an alias.
 //   - Dart: another package imports only what is under lib/ (package:). A library under bin/, web/ or test/ is not
 //     importable so. Every library under lib/, also under lib/src/, is: that it is private there is a convention.
 type outward struct {
-	// mains are the Go packages that have a main, and apart the Dart libraries that no other package can import.
-	mains, apart map[string]bool
+	// mains are the Go packages that have a main, apart the Dart libraries that no other package can import, and
+	// moduleOnly the Go structs that only their module is handed (ir.TypeInfo.ModuleOnly).
+	mains, apart, moduleOnly map[string]bool
 	// whole are the Go modules of which every package was read, with all of its code.
 	whole []string
 }
 
 func newOutward(p *sg.Program) *outward {
-	o := &outward{mains: map[string]bool{}, apart: map[string]bool{}}
+	o := &outward{mains: map[string]bool{}, apart: map[string]bool{}, moduleOnly: map[string]bool{}}
 	if !codeMissing(p.IR) {
 		o.whole = p.IR.WholeModules
+		for _, t := range p.IR.Types {
+			if t.ModuleOnly {
+				o.moduleOnly[string(t.ID)] = true
+			}
+		}
 	}
 	for _, f := range p.Funcs {
 		switch ir.LangOf(ir.FuncID(f.ID)) {
@@ -75,15 +81,12 @@ func (o *outward) writes(lang ir.Lang, typ, field string) bool {
 	if lang == ir.LangDart {
 		return !strings.HasPrefix(field, "_") && !o.apart[dartLibrary(typ)]
 	}
-	return token.IsExported(field) && !o.mains[goPackage(typ)]
+	return token.IsExported(field) && !o.mains[goPackage(typ)] && !o.moduleOnly[typ]
 }
 
 // internalOfWhole says whether the package is under an internal/ directory of a module that was read as a whole.
 func (o *outward) internalOfWhole(pkg string) bool {
-	return slices.ContainsFunc(o.whole, func(module string) bool {
-		rest, ok := strings.CutPrefix(pkg, module+"/")
-		return ok && slices.Contains(strings.Split(rest, "/"), "internal")
-	})
+	return slices.ContainsFunc(o.whole, func(module string) bool { return ir.UnderInternal(module, pkg) })
 }
 
 // goPackage is the import path of what a Go name without a receiver is declared in: "path/to/pkg.Name[...]".

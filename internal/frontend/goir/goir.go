@@ -196,6 +196,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	out.WholeModules = p.WholeModules
 	out.Types, out.DefinedTypes = declaredTypes(pkgs)
 	writers.seal(out.Types)
+	markModuleOnly(out.Types, p.Initial, p.WholeModules)
 	if opts.All && p.SSA != nil {
 		rest := map[*types.Package]bool{}
 		for _, pkg := range p.SSA.AllPackages() {
