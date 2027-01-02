@@ -20,7 +20,7 @@ const capWrittenDetail = "capture_unbound: a closure that this function of a dep
 // writtenNote says capWrittenDetail for the call, when one of the functions it reaches makes a closure that writes through
 // a parameter.
 func (s *state) writtenNote(cc *callCtx, fns []*sg.Func) {
-	if s.eng.prog.HasEnv || s.inDep() || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
+	if s.inDep() || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
 		return
 	}
 	if k := cc.in.Callee.Kind; k != ir.CalleeStatic && k != ir.CalleeDynamic {

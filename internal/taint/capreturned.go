@@ -29,7 +29,7 @@ type returnedCaps struct {
 
 // inGoDep says whether this function is of a Go dependency that is not the standard library.
 func (s *state) inGoDep() bool {
-	return !s.eng.prog.HasEnv && s.fn.Dep && isGoDepFunc(s.fn.ID)
+	return s.fn.Dep && isGoDepFunc(s.fn.ID)
 }
 
 func isGoDepFunc(id string) bool {
@@ -80,7 +80,7 @@ func (e *Engine) returnedCaps() *returnedCaps {
 	e.returnedOnce.Do(func() {
 		r := &returnedCaps{makes: map[*sg.Instr][]bool{}, closures: map[string][]int{}}
 		for _, f := range e.prog.Funcs {
-			if e.prog.HasEnv || !f.Dep || !isGoDepFunc(f.ID) {
+			if !f.Dep || !isGoDepFunc(f.ID) {
 				continue
 			}
 			var use map[*sg.Value][]*sg.Instr

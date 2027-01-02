@@ -87,7 +87,7 @@ func (e *Engine) chanIdx() *chanIndex {
 // parameter or a captured value of it), the instructions that send to it, over the functions it is given to. ok is false
 // when that cannot be said (see above). A send that is in a loop is in the set (the caller counts and looks at the loops).
 func (e *Engine) chanSendSets(root *sg.Value) (sets [][]*sg.Instr, ok bool) {
-	if e.prog.HasExceptions || e.prog.HasEnv || root == nil {
+	if e.prog.HasExceptions || root == nil {
 		return nil, false
 	}
 	ix := e.chanIdx()

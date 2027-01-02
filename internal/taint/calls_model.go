@@ -925,7 +925,7 @@ func pointsToContainerVar(s *state, v *sg.Value) bool {
 	if !pointerLike(v) {
 		return false
 	}
-	if s.eng.prog.HasEnv {
+	if s.eng.prog.ClosureEnvs(s.fn) {
 		return true
 	}
 	t := string(v.Type)

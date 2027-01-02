@@ -1,0 +1,7 @@
+model: t/go
+language: go
+entries:
+  - function: ex.src
+    value_from: [{at: result, label: http.request}]
+  - function: ex.sink
+    used_as: [{label: process.program, at: arg0}]

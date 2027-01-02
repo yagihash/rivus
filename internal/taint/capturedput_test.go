@@ -34,10 +34,6 @@ func checkCapturedPutNotes(t *testing.T, hasEnv bool, res *Result) {
 	want := []string{"with$1", "withAppended$1", "withAsserted$1", "withBoxed$1", "withBuilder$1", "withDefault$1",
 		"withEither$1", "withElem$1", "withField$1", "withInterface$1", "withSpread$1", "withStruct$1", "withTarget$1",
 		"withWider$1"}
-	if hasEnv {
-		// what append puts into a slice is not followed in a program with closure environments, whatever the guard says
-		want = slices.DeleteFunc(want, func(f string) bool { return f == "withAppended$1" })
-	}
 	if !slices.Equal(noted, want) {
 		t.Errorf("HasEnv=%v: notes in %v, want %v", hasEnv, noted, want)
 	}

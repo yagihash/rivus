@@ -31,7 +31,7 @@ package taint
 // captured too (an iterator such as maps.Keys is read by another function of the library, where only the cell of the
 // value tells the closure what it captured). Those that another dependency makes do not, but for a part of what some of
 // them captured (capCarried): the options a Go dependency returns (capreturned.go), and some closures of a Dart package.
-// Not where a closure has an environment of its own (Rust, sg.Program.HasEnv).
+// Not where a closure has an environment of its own (Rust, sg.Program.ClosureEnvs).
 
 import (
 	"hash/fnv"
@@ -72,7 +72,7 @@ func (s *state) capBaseOfOrigin(id string) string {
 // dependency, but for the Go standard library and Dart (capReads says which others do, in a Go dependency). A function of a Dart package that calls a callback and returns its result would
 // otherwise drop what the callback of the project captured.
 func (s *state) capCellsOn() bool {
-	return !s.eng.prog.HasEnv && (!s.fn.Dep || isGoStdFunc(s.fn.ID) || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart)
+	return !s.eng.prog.ClosureEnvs(s.fn) && (!s.fn.Dep || isGoStdFunc(s.fn.ID) || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart)
 }
 
 // capMakeOn says whether the closures made in this function carry everything they captured: where capCellsOn does, but
@@ -162,7 +162,7 @@ func (s *state) onlyArgument(in *sg.Instr) bool {
 
 // capClosure is the closure that the make_closure makes, when it carries a value it captured.
 func (s *state) capClosure(in *sg.Instr) *sg.Func {
-	if s.eng.prog.HasEnv || len(in.Dsts) == 0 || len(in.Args) == 0 || in.IR == nil || in.IR.Func == "" {
+	if s.eng.prog.ClosureEnvs(s.fn) || len(in.Dsts) == 0 || len(in.Args) == 0 || in.IR == nil || in.IR.Func == "" {
 		return nil
 	}
 	fn := s.eng.prog.ByID[string(in.IR.Func)]

@@ -1,0 +1,7 @@
+model: t/dart
+language: dart
+entries:
+  - function: package:app/main.dart#src
+    value_from: [{at: result, label: http.request}]
+  - function: package:app/main.dart#sink
+    used_as: [{label: process.program, at: arg0}]
