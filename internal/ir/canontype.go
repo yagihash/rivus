@@ -21,10 +21,11 @@ func (p *Program) CanonType() TypeCanon {
 	if t := p.canonType.Load(); t != nil && len(t.of) == len(aliases) && (len(aliases) == 0 || &t.of[0] == &aliases[0]) {
 		return t.canon
 	}
-	t := &aliasTable{of: aliases, canon: make(TypeCanon, len(aliases))}
+	m := make(map[string]string, len(aliases))
 	for _, a := range aliases {
-		t.canon[string(a.Name)] = string(a.Target)
+		m[string(a.Name)] = string(a.Target)
 	}
+	t := &aliasTable{of: aliases, canon: NewTypeCanon(m)}
 	p.canonType.Store(t)
 	return t.canon
 }
