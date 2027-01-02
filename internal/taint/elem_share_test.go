@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/sg"
-	"github.com/yagihash/rivus/internal/testutil"
 )
 
 func sharedColumn(t *elemTable, col []OutElem) []OutElem {
@@ -163,50 +162,32 @@ func TestElemTableSharedByGoroutines(t *testing.T) {
 	}
 }
 
-// The summaries of a run, also those of the analyses with function values given, hold one column for each equal content, for
-// any number of workers. That they are the same summaries and findings for any number of workers is checked with the ropes
-// (TestSummaryRopesAreSharedForAnyWorkers).
-func TestSummaryColumnsAreSharedForAnyWorkers(t *testing.T) {
-	t.Parallel()
-	rules := testutil.Rules(t)
-	for _, w := range []int{1, 2, 16} {
-		l := loadIR(t, testutil.Testdata(), "./cases/...")
-		opts := DefaultOptions()
-		opts.Workers = w
-		e := l.engine(l.sites(rules), rules, opts)
-		e.Run()
-
-		var sums []*Summary
-		for _, s := range e.summaries {
-			sums = append(sums, s)
-		}
-		for _, s := range e.specs {
-			sums = append(sums, s.sum)
-		}
-		held := map[uint32][][]OutElem{}
-		columns, arrays := 0, 0
-		for _, s := range sums {
-		outputs:
-			for _, o := range s.Outputs {
-				if len(o.Elems) == 0 {
-					continue
-				}
-				columns++
-				h := hashColumn(o.Elems)
-				for _, c := range held[h] {
-					if slices.EqualFunc(c, o.Elems, sameOutElem) {
-						if &c[0] != &o.Elems[0] {
-							t.Fatalf("workers %d: %s: two arrays for one column of %d elements", w, s.Func, len(c))
-						}
-						continue outputs
-					}
-				}
-				held[h] = append(held[h], o.Elems)
-				arrays++
+// checkColumnsShared checks that the summaries of a run hold one column for each equal content.
+func checkColumnsShared(t *testing.T, w int, sums []*Summary) {
+	t.Helper()
+	held := map[uint32][][]OutElem{}
+	columns, arrays := 0, 0
+	for _, s := range sums {
+	outputs:
+		for _, o := range s.Outputs {
+			if len(o.Elems) == 0 {
+				continue
 			}
+			columns++
+			h := hashColumn(o.Elems)
+			for _, c := range held[h] {
+				if slices.EqualFunc(c, o.Elems, sameOutElem) {
+					if &c[0] != &o.Elems[0] {
+						t.Fatalf("workers %d: %s: two arrays for one column of %d elements", w, s.Func, len(c))
+					}
+					continue outputs
+				}
+			}
+			held[h] = append(held[h], o.Elems)
+			arrays++
 		}
-		if arrays == 0 || columns <= arrays {
-			t.Fatalf("workers %d: %d columns in %d arrays: nothing is shared", w, columns, arrays)
-		}
+	}
+	if arrays == 0 || columns <= arrays {
+		t.Fatalf("workers %d: %d columns in %d arrays: nothing is shared", w, columns, arrays)
 	}
 }

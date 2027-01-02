@@ -33,6 +33,36 @@ func (y absorbAnswer) coversButType(x absorbAnswer) bool {
 	return y.origin == x.origin && y.caps == x.caps && (y.char || !x.char)
 }
 
+// says reports whether y says all that x says: nothing less, and no type that x has not.
+func (y absorbAnswer) says(x absorbAnswer) bool { return y.coversButType(x) && (!y.typed || x.typed) }
+
+// absorbSource is the part of an answer that only an answer with the same one can say.
+type absorbSource struct{ origin, caps string }
+
+// absorbForms are which of the four forms of typed and char there are among the answers of one source, a bit each.
+type absorbForms uint8
+
+func (f *absorbForms) add(y absorbAnswer) {
+	n := 0
+	if y.typed {
+		n = 2
+	}
+	if y.char {
+		n++
+	}
+	*f |= 1 << n
+}
+
+// say reports whether an answer of one of the forms, of the source of x, says x.
+func (f absorbForms) say(x absorbAnswer) bool {
+	for n := range 4 {
+		if f&(1<<n) != 0 && (absorbAnswer{origin: x.origin, caps: x.caps, typed: n&2 != 0, char: n&1 != 0}).says(x) {
+			return true
+		}
+	}
+	return false
+}
+
 // absorbException is a difference that is known and accepted.
 type absorbException struct {
 	name, reason string
@@ -129,12 +159,13 @@ type absorbCheck struct {
 	// of the time of the check
 	stays map[Elem]bool
 	kept  []absorbAnswer
+	forms map[absorbSource]absorbForms // of kept
 }
 
 func newAbsorbCheck(t *testing.T, cells []string) *absorbCheck {
 	return &absorbCheck{
 		caller: newAbsorbCaller(t, cells), excused: map[string]int{}, losses: map[string]absorbLoss{}, count: map[string]int{},
-		stays: map[Elem]bool{},
+		stays: map[Elem]bool{}, forms: map[absorbSource]absorbForms{},
 	}
 }
 
@@ -168,20 +199,20 @@ func (c *absorbCheck) one(by string, list, got []OutElem) {
 	for _, oe := range got {
 		c.stays[oe.E] = true
 	}
+	read, of := false, int32(0)
 	for _, oe := range list {
 		if c.stays[oe.E] {
 			continue
 		}
 		c.removed++
-		kept := c.kept[:0]
-		for _, k := range got {
-			if k.E.Kind == Param && k.E.Param == oe.E.Param {
-				kept = append(kept, c.caller.read(k.E)...)
-			}
+		if !read || oe.E.Param != of {
+			// what stays of one parameter is read once for all that is removed of it in a row
+			read, of = true, oe.E.Param
+			c.readKept(got, of)
 		}
-		c.kept = kept
+		kept := c.kept
 		for _, x := range c.caller.read(oe.E) {
-			if slices.ContainsFunc(kept, func(y absorbAnswer) bool { return y.coversButType(x) && (!y.typed || x.typed) }) {
+			if c.forms[absorbSource{x.origin, x.caps}].say(x) {
 				continue
 			}
 			l := absorbLoss{by, list, oe.E, x}
@@ -191,6 +222,23 @@ func (c *absorbCheck) one(by string, list, got []OutElem) {
 			}
 			c.lose(l, kept)
 		}
+	}
+}
+
+// readKept reads what the elements that stay of one parameter find.
+func (c *absorbCheck) readKept(got []OutElem, param int32) {
+	c.kept = c.kept[:0]
+	clear(c.forms)
+	for _, k := range got {
+		if k.E.Kind == Param && k.E.Param == param {
+			c.kept = append(c.kept, c.caller.read(k.E)...)
+		}
+	}
+	for _, y := range c.kept {
+		key := absorbSource{y.origin, y.caps}
+		f := c.forms[key]
+		f.add(y)
+		c.forms[key] = f
 	}
 }
 
