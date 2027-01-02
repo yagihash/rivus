@@ -9,7 +9,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// A package that a rule file declares (model.BodyReplaced) is not read: its functions have no body in the program.
+// A package that is declared replaced (model.BodyReplaced: a model file or a flag) is not read: its functions have no body in the program.
 // What a function of it does with a function that it is given, or with a value of a type of the project that it is
 // given (a call back into the code of the project) is then said by its model, in a row of calls. Where the model has
 // none (the function has no row, or its rows say nothing of calls), the call back is not left out in silence: a

@@ -35,8 +35,8 @@ func diffWarnings(old, cur *Report) []string {
 		{"target revision (the code may differ)", func(r *Report) any { return r.Target }},
 		{"packages", func(r *Report) any { return r.Packages }},
 		{"rule sets", func(r *Report) any { return r.Rules }},
-		{"project rule files", func(r *Report) any { return ruleFileFacts(r.ProjectRules) }},
-		{"rule files of -rules", func(r *Report) any { return ruleFileFacts(r.RuleFiles) }},
+		{"project model or rule files", func(r *Report) any { return ruleFileFacts(r.ProjectRules) }},
+		{"model or rule files of -rules", func(r *Report) any { return ruleFileFacts(r.RuleFiles) }},
 		{"access_path_depth (-k, -dep-k)", func(r *Report) any { return r.Summary.AccessPathDepth }},
 		{"categories left out (-categories, -skip-categories)", func(r *Report) any {
 			var names []string
@@ -121,7 +121,7 @@ func diffWarnings(old, cur *Report) []string {
 	return out
 }
 
-// ruleFileFacts are the lines by which two results' rule files are compared: each file, and each thing it takes out.
+// ruleFileFacts are the lines by which two results' model and rule files are compared: each file, and each thing it takes out.
 func ruleFileFacts(summaries []RuleFileSummary) []string {
 	var files []string
 	for _, p := range summaries {

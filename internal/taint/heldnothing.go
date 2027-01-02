@@ -116,7 +116,7 @@ func (e *Engine) heldNothingRecords() []*Uncertainty {
 		})
 		u := newUncertainty(KindGlobalHoldsNothing, "global_holds_nothing: "+itoa(len(fns))+" function(s) wrote data that rivus follows to "+name+
 			", which a rule says holds nothing (what is written to it goes out of the program): the data is not followed through it. "+
-			"A program that reads it back (os.Pipe, a replaced os.Stdout) is not followed; \"holds: everything\" in a rule file follows it", name)
+			"A program that reads it back (os.Pipe, a replaced os.Stdout) is not followed", name)
 		u.Func = fns[0].ID
 		u.pos = fns[0].Pos
 		for i, fn := range fns {
