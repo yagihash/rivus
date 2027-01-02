@@ -47,7 +47,7 @@ func (s *state) unfollowedNotes() {
 		if sum == nil || len(sum.Unfollowed) == 0 {
 			continue
 		}
-		argv := append(append([]*sg.Value(nil), in.Args...), bindings...)
+		argv := s.callOf(in).paramValues(fns[0].fn, bindings)
 		if slices.ContainsFunc(sum.Unfollowed, func(a AliasOut) bool {
 			if a.Index >= len(in.Dsts) || a.Param >= len(argv) || argv[a.Param] == nil {
 				return false

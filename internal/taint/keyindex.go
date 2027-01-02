@@ -429,15 +429,19 @@ func (s *state) indexKeySeg(in *sg.Instr) string {
 	}
 	call := idx.Instr
 	info := ki.funcs[call.Static]
-	if info == nil || info.param >= len(call.Args) || call.Args[info.param] == nil || ki.elem(in.Dsts[0].Type) != info.key.typ {
+	if info == nil {
+		return ""
+	}
+	args := s.callOf(call).paramValues(call.Static, nil)
+	if info.param >= len(args) || args[info.param] == nil || ki.elem(in.Dsts[0].Type) != info.key.typ {
 		return ""
 	}
 	// the slice that is indexed is the one the search read: the same field of the same argument
 	x := throughCopies(in.Args[0])
-	if info.slice.param >= len(call.Args) || call.Args[info.slice.param] == nil {
+	if info.slice.param >= len(args) || args[info.slice.param] == nil {
 		return ""
 	}
-	base := throughCopies(call.Args[info.slice.param])
+	base := throughCopies(args[info.slice.param])
 	if info.slice.field == "" {
 		if x != base {
 			return ""
@@ -445,7 +449,7 @@ func (s *state) indexKeySeg(in *sg.Instr) string {
 	} else if x.Instr == nil || x.Instr.Op != ir.OpFieldLoad || x.Instr.IR == nil || x.Instr.IR.Field != info.slice.field || throughCopies(x.Instr.Args[0]) != base {
 		return ""
 	}
-	key := call.Args[info.param]
+	key := args[info.param]
 	seg := s.keySegOf(key)
 	if seg == "" {
 		s.noteMapKeyParam(key)
