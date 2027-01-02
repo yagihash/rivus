@@ -26,10 +26,18 @@ func results(path string, resume bool) (*os.File, map[string]probe.PackageReport
 	for n, line := 1, data; ; n++ {
 		one, rest, ended := bytes.Cut(line, []byte("\n"))
 		if !ended {
+			// only what can be the beginning of a line that a run writes goes
+			if start := []byte(`{"Package":`); !bytes.HasPrefix(one, start) && !bytes.HasPrefix(start, one) {
+				return nil, nil, fmt.Errorf("%s:%d: no report of a package", path, n)
+			}
 			break
 		}
 		var r probe.PackageReport
-		if err := json.Unmarshal(one, &r); err != nil {
+		err := json.Unmarshal(one, &r)
+		if err == nil {
+			err = r.Check()
+		}
+		if err != nil {
 			return nil, nil, fmt.Errorf("%s:%d: no report of a package: %w", path, n, err)
 		}
 		if r.Outcome != probe.NotLoaded && r.Outcome != probe.Failed {

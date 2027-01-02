@@ -66,6 +66,20 @@ type PackageReport struct {
 	Report *Report
 }
 
+// Check says what keeps r, read back from where a run wrote it, from being the report of a package that a run ended:
+// the outcome has to be one of those, with a Report exactly when it is Done.
+func (r PackageReport) Check() error {
+	switch r.Outcome {
+	case Done, OutOfTime, OutOfMemory, Failed, NotLoaded:
+	default:
+		return fmt.Errorf("no outcome of a package: %q", r.Outcome)
+	}
+	if (r.Report != nil) != (r.Outcome == Done) {
+		return fmt.Errorf("outcome %q with a report: %t", r.Outcome, r.Report != nil)
+	}
+	return nil
+}
+
 // job is what a child is given.
 type job struct {
 	Config Config
