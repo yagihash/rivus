@@ -25,7 +25,7 @@ const maxGuards = 4
 // There are at most maxGuards of those too: first the ones that a caller of the function can still decide (no Call), in
 // the order of the keys.
 //
-// The guards of a field (fieldguards.go) take only the room that the others leave, so none of the others is pushed out
+// The guards of a field or of a bound value (dispatchSpec.spare) take only the room that the others leave, so none of the others is pushed out
 // by them, and their loss is not told: without one a candidate stays connected. The lists are not written to.
 func capGuards(over bool, lists ...[]Guard) ([]Guard, bool) {
 	if !over {
@@ -41,9 +41,9 @@ func capGuards(over bool, lists ...[]Guard) ([]Guard, bool) {
 			switch {
 			case g.disp == nil:
 				branches = append(branches, g)
-			case g.disp.field != "" && g.Call == nil:
+			case g.disp.spare() && g.Call == nil:
 				fieldOpen = append(fieldOpen, g)
-			case g.disp.field != "":
+			case g.disp.spare():
 				fieldGiven = append(fieldGiven, g)
 			case g.Call == nil:
 				open = append(open, g)
@@ -105,6 +105,12 @@ type dispatchSpec struct {
 	// field is set beside recv when the receiver is read from a field of the parameter, not the parameter itself: recv is
 	// then the type that the field holds (fieldguards.go).
 	field string
+	// captured is set when the receiver is the value that the method value bound (boundguards.go): the parameter of the
+	// guard is that captured value. boundBy and bound are set instead once the guard is lifted onto a parameter that holds
+	// the method value: the function of the wrapper, and the index of the value it bound.
+	captured bool
+	boundBy  string
+	bound    int
 	// heirs are the classes that declare no such method and run the one of recv (ir.Callee.Inherit); all has them too.
 	heirs []string
 	// fnID is set instead of recv for a call of a function value: the flow went
@@ -201,6 +207,9 @@ func (g Guard) key() string {
 func (g Guard) computeKey() string {
 	k := g.condKey() + "|" + strconv.FormatBool(g.Polarity)
 	if g.disp != nil {
+		if g.disp.captured || g.disp.boundBy != "" {
+			k += "|bound|" + strconv.FormatBool(g.disp.captured) + g.disp.boundBy + "|" + strconv.Itoa(g.disp.bound)
+		}
 		k += "|dispatch|" + g.disp.field + "|" + g.disp.recv + strings.Join(g.disp.heirs, ",") + g.disp.fnID + g.disp.env + strings.Join(g.disp.ids, ",")
 		for _, p := range g.Params { // the guards that liftDispatch makes differ only in the parameter
 			k += "|" + strconv.Itoa(p)
@@ -738,6 +747,18 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 			if len(g.Params) != 1 || g.Params[0] >= len(ci.argv) {
 				continue
 			}
+			if g.disp.boundBy != "" {
+				if v, ok := g.disp.boundValue(ci.argv[g.Params[0]]); ok && ci.written && ci.boundExcludes(g.disp, v) {
+					return false
+				}
+				continue
+			}
+			if g.disp.captured {
+				if v := ci.argv[g.Params[0]]; ci.written && ci.boundByCalled(g.fn, v) && ci.boundExcludes(g.disp, v) {
+					return false
+				}
+				continue
+			}
 			if g.disp.field != "" {
 				// (the object, not the receiver, is what is passed: its own type says nothing here)
 				if ci.written && ci.heldExcludes(g.disp, ci.argv[g.Params[0]]) {
@@ -791,7 +812,7 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 // argument: which function a flow went through (a call of a function value), or what a field of an argument holds.
 func hasCallerGuard(gs []Guard) bool {
 	for _, g := range gs {
-		if g.disp != nil && (g.disp.fnID != "" || g.disp.env != "" || g.disp.field != "") {
+		if g.disp != nil && (g.disp.fnID != "" || g.disp.env != "" || g.disp.spare()) {
 			return true
 		}
 	}
