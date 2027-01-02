@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -50,22 +51,28 @@ func main() {
 // The places of a destination list are worked out once, however many elements are asked about them; and the number of
 // destinations looked at stays what it is.
 func TestDestinationsAreWorkedOutOnceForAList(t *testing.T) {
-	l := loadModule(t, treeInsert)
-	rules := model.Merge(layeredSets(t, map[string]string{"m.yaml": aliasHeavyModel, "rules.yaml": outSinkRules})...)
-	if err := rules.Validate(); err != nil {
-		t.Fatal(err)
+	analyze := func(src string) (checked, placed int) {
+		l := loadModule(t, src)
+		rules := model.Merge(layeredSets(t, map[string]string{"m.yaml": aliasHeavyModel, "rules.yaml": outSinkRules})...)
+		if err := rules.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		e := l.engine(l.sites(rules), rules, DefaultOptions())
+		if res := e.Run(); len(res.Findings) == 0 {
+			t.Fatal("no finding: the walk does not write the tree")
+		}
+		return e.dstsChecked, e.dstsPlaced
 	}
-	e := l.engine(l.sites(rules), rules, DefaultOptions())
-	res := e.Run()
-	if len(res.Findings) == 0 {
-		t.Fatal("no finding: the walk does not write the tree")
+	checked, placed := analyze(treeInsert)
+	// the callee writes one of its parameters only: one element for the same destinations
+	one := strings.Replace(treeInsert, "n.a = p + q + r + s + t + u + v + w", "n.a = p", 1)
+	_, placedForOne := analyze(one)
+	t.Logf("checked %d, placed %d, placed for one element %d", checked, placed, placedForOne)
+	if placedForOne == 0 || placed != placedForOne {
+		t.Errorf("%d destinations worked out for eight elements and %d for one: they are worked out again for the elements", placed, placedForOne)
 	}
-	t.Logf("checked %d, placed %d", e.dstsChecked, e.dstsPlaced)
-	if e.dstsPlaced == 0 || e.dstsChecked < 4*e.dstsPlaced {
-		t.Errorf("%d destinations checked and %d worked out: they are worked out again for the elements", e.dstsChecked, e.dstsPlaced)
-	}
-	const most = 450 // 409 when this was written
-	if e.dstsChecked > most {
-		t.Errorf("%d destinations checked, at most %d expected", e.dstsChecked, most)
+	const most = 100 // 73 when this was written
+	if checked > most {
+		t.Errorf("%d destinations checked, at most %d expected", checked, most)
 	}
 }
