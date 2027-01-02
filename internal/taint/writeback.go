@@ -85,7 +85,11 @@ func (s *state) writtenByCallee(fn *sg.Func, v *sg.Value, rel string, depth int,
 	call := v.Instr
 	f := s.bodyOnlyCallee(fn, call)
 	if f == nil || len(call.Dsts) != 1 || depth >= writtenDepth {
-		return other(v)
+		// A field of the result of a call that is not looked into may have been written there.
+		if out := other(v); out != backCopy || rel == "" {
+			return out
+		}
+		return backUnknown
 	}
 	inside := func(v *sg.Value) backFate {
 		if v.Kind == sg.KParam {

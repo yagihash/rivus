@@ -424,7 +424,7 @@ func (c Conf) modelled() Conf {
 
 func byModel(a *Conf) {
 	*a = a.modelled()
-	lib.Sink(a.Name) // @sink(model)
+	lib.Sink(a.Name) // @sink(model) @noted
 }
 
 func ByModel() {
@@ -491,7 +491,7 @@ func second(c Conf) (Conf, Conf) { return Conf{}, c }
 func bySecond(a *Conf) {
 	_, v := second(*a)
 	*a = v
-	lib.Sink(a.Name) // @sink(second)
+	lib.Sink(a.Name) // @sink(second) @noted
 }
 
 func BySecond() {
@@ -514,4 +514,19 @@ func OldBack() {
 	c := newConf()
 	c.Name = lib.Source() // @source(old)
 	oldBack(c)
+}
+
+// which function gives the copy back is decided at run time
+type namer interface{ named() Conf }
+
+func byInterface(a *Conf) {
+	var n namer = *a
+	*a = n.named()
+	lib.Sink(a.Name) // @sink(iface2) @noted
+}
+
+func ByInterface() {
+	c := newConf()
+	c.Name = lib.Source() // @source(iface2)
+	byInterface(c)
 }
