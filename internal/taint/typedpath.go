@@ -81,14 +81,42 @@ func (s *state) typedWalk(l Loc) (int, typedEnd) {
 	if facts.unsafeFns[s.fn] {
 		return 0, typedUntold
 	}
+	// The walk is a function of the type and the path alone, and a summary that is applied asks for the same ones again
+	// and again: each is walked once for each analysis of a function.
+	k := walkKey{typ, l.Path}
+	if w, ok := s.walked[k]; ok {
+		return w.at, w.end
+	}
+	at, end := facts.walk(typ, l.Path)
+	if s.walked == nil {
+		s.walked = map[walkKey]walkAnswer{}
+	}
+	s.walked[k] = walkAnswer{at, end}
+	return at, end
+}
+
+// walkKey and walkAnswer are what declaredFacts.walk takes and gives (state.walked).
+type walkKey struct {
+	typ  ir.TypeID
+	path string
+}
+
+type walkAnswer struct {
+	at  int
+	end typedEnd
+}
+
+// walk is the walk of typedWalk for a type and a path where the declared types hold. It reads nothing that changes after
+// the engine is made.
+func (facts *declaredFacts) walk(typ ir.TypeID, path string) (int, typedEnd) {
 	// pend are the steps that are left to take before a field of base can be read
 	pend, base := peelType(facts.canon.Canon(string(typ)))
 	pend, base = facts.open(pend, base)
 	if len(pend) > 0 && pend[0] == "*" {
 		pend = pend[1:] // the place of a reference is what it refers to
 	}
-	for i := 0; i < len(l.Path); {
-		seg, end := segAt(l.Path, i)
+	for i := 0; i < len(path); {
+		seg, end := segAt(path, i)
 		pend, base = facts.open(pend, base)
 		// whether base is a struct whose fields are all known, or a type that has nothing below it
 		ti := facts.decls[base]
@@ -146,7 +174,7 @@ func (s *state) typedWalk(l Loc) (int, typedEnd) {
 		}
 		i = end
 	}
-	return len(l.Path), typedHeld
+	return len(path), typedHeld
 }
 
 // walkedType is the type that typedWalk walks the paths below root down, and "" for a root that has none to walk: one result
