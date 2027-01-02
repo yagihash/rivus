@@ -70,7 +70,7 @@ func (a aliasedDsts) among(ls []Loc) aliasedDsts {
 // notesAliasWrites says whether a write can be reached only by an alias here. Go only: the other languages keep their
 // notes as they are.
 func (s *state) notesAliasWrites() bool {
-	return (len(s.ptrAlias) > 0 || len(s.copyOf) > 0 || len(s.aliasCalls) > 0) && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo
+	return (len(s.ptrAlias) > 0 || len(s.copyOf) > 0 || len(s.aliasCalls) > 0) && s.isGo
 }
 
 // addAliasPlaces adds the places that the functions that make the destinations say are reached only by an alias.

@@ -369,7 +369,7 @@ func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 			}
 		}
 		if i, ok := s.eng.aliasOperand(in); ok && !indexOfMapByConst(in) {
-			if s.eng.prog.HasEnv && pointerLike(v) {
+			if s.traits.derefBodies && pointerLike(v) {
 				// a Deref of the project's own: its body says which part of the argument it hands back (`&self.0`), where the model
 				// would say the whole argument
 				if ls := s.retAliasLocs(in, v).locs; len(ls) > 0 {
@@ -411,7 +411,7 @@ func (s *state) elemRefLocs(slots []Loc) []Loc {
 func (s *state) aliasLocs(v, arg *sg.Value, own []Loc) []Loc {
 	base := s.locs(arg)
 	out := append(append([]Loc(nil), own...), base...)
-	if s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
+	if s.traits.envPointers {
 		out = append(out, s.pointees(suffix(base, "[]"))...)
 	}
 	return append(out, s.storedInAllocs(base)...)

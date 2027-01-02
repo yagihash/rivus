@@ -76,7 +76,9 @@ type state struct {
 	spare spareHops
 	// isGo: the function is Go (decided once, when the state is made: trunc asks for it at every cut)
 	isGo bool
-	eng  *Engine
+	// traits: how the aliases of the function are read (aliastraits.go)
+	traits aliasTraits
+	eng    *Engine
 	// useIndex: the instructions that use a value of this function (made when needed: callrows.go)
 	useIndex map[*sg.Value][]*sg.Instr
 	// the alloc that makes each address of the function (made when needed: cellcoroutine.go)

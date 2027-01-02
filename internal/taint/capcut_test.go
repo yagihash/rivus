@@ -67,6 +67,7 @@ func TestCapCutMirrorDoesNotNarrowByNameWhenTheExpansionIsCutShort(t *testing.T)
 			capMade:  map[string]map[Loc]struct{}{capBase("package:p/f.dart#f") + ":0": {Loc{Root: roots[0]}: {}}},
 			ptrAlias: map[Loc]map[Loc]struct{}{},
 		}
+		s.traits = s.eng.aliasTraitsOf(s.fn)
 		for i := 0; i+1 < chain; i++ {
 			s.ptrAlias[Loc{Root: roots[i], Path: "/next"}] = map[Loc]struct{}{{Root: roots[i+1]}: {}}
 		}

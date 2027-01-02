@@ -104,7 +104,7 @@ func (s *state) returnedSlots(v *sg.Value) []Loc {
 // returnedElem says whether v is an interface value that a call returned out of an element (returnedSlots): the cells that
 // ifaceSlots gives for it are those of an element.
 func (s *state) returnedElem(v *sg.Value) bool {
-	return s.isGo && v != nil && v.Class == ir.ClassInterface && v.Kind == sg.KResult && v.Instr != nil &&
+	return s.traits.boxesValues && v != nil && v.Class == ir.ClassInterface && v.Kind == sg.KResult && v.Instr != nil &&
 		v.Instr.Op == ir.OpCall && !isRangeValue(v) && len(s.returnedSlots(v)) > 0
 }
 

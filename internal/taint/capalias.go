@@ -42,11 +42,11 @@ const aliasCapCell = "capcell"
 // with the paths that a pointer can reach. The cut drops the longest entries, and the closure values of
 // those steps lose their writes in the callers: a missed flow, not an extra one.
 func (s *state) capSummaryAliases(sum *Summary) []AliasOut {
-	if len(s.capAlias) == 0 || (s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart) {
+	if len(s.capAlias) == 0 || s.traits.envPointers {
 		return nil
 	}
 	var out []AliasOut
-	escaped := capsInSummary(sum, ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart)
+	escaped := capsInSummary(sum, s.traits.refVars)
 	for seg, ts := range s.capAlias {
 		if !escaped[capBaseOfSeg(seg)] {
 			continue
