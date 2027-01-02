@@ -92,13 +92,14 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 	var rows []CallRow
 	calls, inits := res.splitInitializers(lang) // only calls are matched with lines or counted as extra
 	used := map[int]bool{}                      // the edges of calls that a line has
+	initFns := newInitializers(lang, calls, inits, cols)
 	ran := map[string]bool{}
 	for _, t := range truths {
 		files[t.Site.File], files[t.Callee.File] = true, true
 		var kinds []string
 		placeless := false // a super-ctor line has taken an edge that has no place (1:1)
 		for i, e := range calls {
-			if t.matches(e, cols) && (e.Callee.at(t.Callee, cols) || t.implicitCtorCallee(e)) {
+			if t.matches(e, cols) && (e.Callee.at(t.Callee, cols) || t.implicitCtorCallee(e)) && initFns.mayTake(t, e) {
 				if t.staticSuperCtor() && !e.Site.at(t.Site, cols) {
 					// The edge has no place (1:1), so the caller is what tells the lines apart, and the line has no caller: a line takes one such edge,
 					// and an edge serves one line. Two subclasses of one parent, with the edge of one only, are one static_edge and one static_silent_miss.
@@ -110,7 +111,7 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 					placeless = true
 				}
 				used[i] = true
-				if t.Derived != derivedStatic { // a line read from the source is not a call that ran
+				if t.observed() {
 					ran[e.Caller], ran[e.CalleeID] = true, true
 				}
 				kinds = appendOnce(kinds, e.Kind)
@@ -160,7 +161,7 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 		var kinds []string
 		var take []int
 		for i, e := range calls {
-			if inScope(i) && t.sameStmtConvention(e) && e.Callee.at(t.Callee, cols) {
+			if inScope(i) && t.sameStmtConvention(e) && e.Callee.at(t.Callee, cols) && initFns.mayTake(t, e) {
 				take = append(take, i)
 				kinds = appendOnce(kinds, e.Kind)
 			}
