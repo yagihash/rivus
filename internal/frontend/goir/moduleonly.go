@@ -15,7 +15,7 @@ import (
 // fields. The packages must be all that was asked for, not only those with functions: one may hold nothing but an alias.
 func markModuleOnly(infos []ir.TypeInfo, initial []*packages.Package, whole []string) {
 	handed := newReachSet()
-	handed.exportedOnly = true
+	handed.exportedOnly, handed.written = true, true
 	candidates := map[string]bool{}
 	for _, pkg := range initial {
 		if pkg.Types == nil || pkg.Module == nil || !slices.Contains(whole, pkg.Module.Path) {

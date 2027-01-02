@@ -28,6 +28,9 @@ type Hidden struct{ A int }
 type Private struct{ A int }
 type Own struct{ A int }
 type Of struct{ A int }
+type Generic struct{ A int }
+type Constraint struct{ A int }
+type Argument struct{ A int }
 
 func F() Own { return Own{} }
 `,
@@ -48,6 +51,19 @@ type T struct {
 }
 
 func (T) M() map[string]p.Method { return nil }
+
+type G struct{}
+
+func (G) M[X any]() *p.Generic { return nil }
+
+func C[X *p.Constraint]() X { return nil }
+
+type Box[X any] struct{ V X }
+
+// (the instances of Next have no end)
+func (Box[X]) Next[Y any]() Box[[]X] { return Box[[]X]{} }
+
+var B Box[*p.Argument]
 
 func private() p.Private { return p.Private{} }
 `,
