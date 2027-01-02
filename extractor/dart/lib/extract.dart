@@ -601,7 +601,7 @@ class _Index extends RecursiveAstVisitor<void> {
     final init = node.initializer;
     if (init != null && !_declaredInBody(node) && !node.isConst) {
       if (el is FieldElement && !el.isStatic) {
-        if (el.isLate) prog.noteLateField(el);
+        if (el.isLate) prog.noteLateField(el, init);
       } else if ((el is TopLevelVariableElement || el is FieldElement) && _callsSomething(init)) {
         prog.lazyInits.add(symbolOf(el!));
       }
@@ -1036,7 +1036,7 @@ class _Lower extends RecursiveAstVisitor<void> {
         final fe = v.declaredFragment?.element;
         if (fe is! FieldElement) continue;
         _fieldFunctions(fe, v);
-        if (fe.isLate && v.initializer != null) _guarded('${symbolOf(fe)}\$init', () => _lateInitLower(fe, v));
+        if (prog.lateInit(fe) != null) _guarded('${symbolOf(fe)}\$init', () => _lateInitLower(fe, v));
       }
       return;
     }
@@ -1495,7 +1495,8 @@ class _Lower extends RecursiveAstVisitor<void> {
     for (final m in _fieldsOf(cls)) {
       final init = m.initializer;
       final el = m.declaredFragment?.element;
-      // (the initializer of a `late` field runs at a read, not here: _lateInitLower)
+      // (the initializer of a `late` field runs at a read, not here: _lateInitLower; one whose value is the same whenever
+      // it runs is run here, after the fields that it reads are set)
       if (init == null || el == null || el is FieldElement && el.isLate) continue;
       final v = f.expr(init);
       f.emit('field_store', args: [self, v], at: f.pos(m), more: {'field': el.name ?? ''});
@@ -1530,6 +1531,17 @@ class _Lower extends RecursiveAstVisitor<void> {
       } else if (i is! SuperConstructorInvocation && i is! RedirectingConstructorInvocation) {
         f.emit('unsupported', at: f.pos(i), more: {'reason': 'initializer ${i.runtimeType}'});
       }
+    }
+    for (final m in _fieldsOf(cls)) {
+      final init = m.initializer;
+      final el = m.declaredFragment?.element;
+      if (init == null || el is! FieldElement || !el.isLate || !prog.runByConstructor(el)) continue;
+      // (`late x = y` reads `this.y`, which is the object's, not a parameter of the name)
+      final bound = f.vars[thisKey];
+      f.bind(thisKey, self);
+      final v = f.expr(init);
+      if (bound != null) f.vars[thisKey] = bound;
+      f.emit('field_store', args: [self, v], at: f.pos(m), more: {'field': el.name ?? ''});
     }
     return self;
   }

@@ -274,3 +274,50 @@ void loopF() {
     sink(l);
   }
 }
+
+// A read of a field that is set once gives the same value whenever it runs: the constructor runs it.
+class Once {
+  final List<String> d = [];
+  final String fromParameter;
+  late final List<String> alias = d;
+  late String copy = fromParameter;
+  late final String viaThis = this.fromParameter;
+  late final List<String> made = [];
+  Once(this.fromParameter);
+}
+
+class Varies {
+  final String under = '';
+  late final String copy = under;
+}
+
+class Overrides extends Varies {
+  String d = '';
+  @override
+  String get under => d;
+}
+
+void onceAliasF() {
+  final o = Once('');
+  o.d.add(source());
+  sink(o.alias[0]);
+}
+
+void onceParameterF() {
+  sink(Once(source()).copy);
+}
+
+void onceThisF() {
+  sink(Once(source()).viaThis);
+}
+
+void onceMadeF() {
+  final o = Once('');
+  o.made.add(source());
+  sink(o.made[0]);
+}
+
+void overriddenF() {
+  final o = Overrides()..d = source();
+  sink(o.copy);
+}
