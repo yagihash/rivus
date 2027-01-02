@@ -18,6 +18,8 @@ The output of `rivus analyze` is one JSON (`schema_version` is `rivus.result/N`)
 
 A place (of `rivus sites`, and of `sites` of `analyze -sites`) has `id`, `role`, `kind`, `func`, `symbol`, `category`, `labels`, `position`, `snippet` and `fingerprint`. A sink with `note_only: true` is not a sink for certain: whether an argument or the receiver has the type that its rule asks for is decided elsewhere (Go: a write to an `io.Writer` that may be an `http.ResponseWriter`, as in `fmt.Fprint(w, s)` and `w.Write(b)`). Data that reaches it gives a `dynamic_dispatch` uncertainty, not a finding, unless the writer is a parameter and a caller gives it such a value: that caller has a finding. The field is left out when false.
 
+A place of `kind` `func_exit` is a sink of a use with `on: return` (`references/rules.md`): `func` and `position` are those of the function that is assigned to the field, and `symbol` is the field. It is what the function holds in a parameter when it returns, not one call.
+
 ## finding
 
 The main fields:
@@ -134,6 +136,8 @@ The list of kinds (in the order of the table `internal/taint/kinds.go` in the co
 | `closed_world_assumed` | target | A call of a member of a class that has one candidate was made a direct call, but there is evidence in what was read that code that could not be read may inherit the class (a part that is missing, a package_config.json that is missing or old, a dependency that was refused, a file that was not read because a conditional import did not choose it). |
 
 `access_path_truncated`, `container_element_imprecision`, `pointer_alias`, `global_var` and `char_transform` are put only on the steps of a path and do not appear in the overall `uncertainties`. `concurrency` appears in `reference_notes` on a step of a path, and in the overall `uncertainties` only for the unfilled read (see the table above).
+
+An `unresolved_callee` whose detail begins with `exit_sink_unresolved:` is at an assignment to a field that has a sink with `on: return`: the assigned function was not found, so what it leaves when it returns is not checked.
 
 A `depth_limit` on a step of a path whose detail begins with `cell_widened:` says that one place held too many parts of an argument to keep them apart, so the whole argument is taken to be there: the flow may exist only because of that.
 
