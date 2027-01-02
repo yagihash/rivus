@@ -1,7 +1,6 @@
 package taint
 
 import (
-	"bufio"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,46 +17,70 @@ import (
 // comment of a sink says which way it goes).
 func TestAMainClosesItsOwnPackageOnly(t *testing.T) {
 	dir := filepath.Join(testutil.Testdata(), "outward")
-	var found, internal []string
-	for _, file := range []string{"lib.go", "internal/run/run.go", "cmd/tool/main.go"} {
-		f, err := os.Open(filepath.Join(dir, file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		sc := bufio.NewScanner(f)
-		for n := 1; sc.Scan(); n++ {
-			at := file + ":" + strconv.Itoa(n)
-			switch line := sc.Text(); {
-			case strings.Contains(line, "// found"):
-				found = append(found, at)
-			case strings.Contains(line, "// unreached in a whole module"):
-				internal = append(internal, at)
-			}
-		}
-	}
-	rules := testutil.Layered(t, nil)
+	found := marked(t, dir, "// found")
 	for _, c := range []struct {
 		name     string
 		patterns []string
 		want     []string
 	}{
 		{"the whole module", []string{"./..."}, found},
-		{"some of its packages", []string{".", "./cmd/...", "./internal/..."}, append(slices.Clone(found), internal...)},
+		{"some of its packages", []string{".", "./cmd/...", "./internal/..."}, slices.Sorted(slices.Values(append(slices.Clone(found), marked(t, dir, "// unreached in a whole module")...)))},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			prog := loadIR(t, dir, c.patterns...)
-			rules.Expand(prog.gossa, 0)
-			var got []string
-			for _, f := range prog.engine(prog.sites(rules), rules, DefaultOptions()).Run().Findings {
-				got = append(got, f.Sink.Position.File+":"+strconv.Itoa(f.Sink.Position.Line))
-			}
-			slices.Sort(got)
-			want := slices.Sorted(slices.Values(c.want))
-			if got = slices.Compact(got); !slices.Equal(got, want) {
-				t.Errorf("sinks reached: %v, want %v", got, want)
+			if got := sinksReached(t, dir, c.patterns...); !slices.Equal(got, c.want) {
+				t.Errorf("sinks reached: %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+// marked are the places (file:line) of testdata/go/outward whose comment has the mark.
+func marked(t *testing.T, dir, mark string) []string {
+	var out []string
+	for _, file := range []string{"lib.go", "internal/run/run.go", "cmd/tool/main.go"} {
+		data, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(data), "\n") {
+			if strings.Contains(line, mark) {
+				out = append(out, file+":"+strconv.Itoa(i+1))
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func sinksReached(t *testing.T, dir string, patterns ...string) []string {
+	rules := testutil.Layered(t, nil)
+	prog := loadIR(t, dir, patterns...)
+	rules.Expand(prog.gossa, 0)
+	var got []string
+	for _, f := range prog.engine(prog.sites(rules), rules, DefaultOptions()).Run().Findings {
+		got = append(got, f.Sink.Position.File+":"+strconv.Itoa(f.Sink.Position.Line))
+	}
+	slices.Sort(got)
+	return slices.Compact(got)
+}
+
+// The program beside the library is one of its users, wherever it is: in a module of its own (go.work), the library is
+// reached and closed as it is when the program is in its module.
+func TestAMainOfAnotherModuleClosesNothingElse(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(filepath.Join(testutil.Testdata(), "outward"))); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"go.work":         "go 1.27\n\nuse (\n\t.\n\t./cmd/tool\n)\n",
+		"cmd/tool/go.mod": "module example.com/tool\n\ngo 1.27\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, want := sinksReached(t, dir, "./...", "./cmd/tool/..."), marked(t, dir, "// found"); !slices.Equal(got, want) {
+		t.Errorf("sinks reached: %v, want %v", got, want)
 	}
 }
 

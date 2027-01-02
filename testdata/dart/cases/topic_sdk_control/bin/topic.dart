@@ -3,7 +3,7 @@
 // The control of topic_sdk: a class that implements a type of the SDK, and does not feed the topic. The method that passes the topic is
 // of a class that has no SDK supertype, called only where we see it, so its topic is decided.
 // (cmd/rivus/dart_topic_test.go)
-import 'lib.dart';
+import 'package:topic_sdk_control/lib.dart';
 
 class Event {
   final String topic;

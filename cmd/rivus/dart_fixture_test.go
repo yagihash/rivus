@@ -70,12 +70,16 @@ func dartPackage(t *testing.T, dart, dir string, extractorFlags ...string) dartF
 	return dartFix{dir: dir, stream: stream, ir: ir}
 }
 
-// read returns the concatenated source of the files of the fixture's lib directory.
+// read returns the concatenated source of the files of the fixture's lib directory, or of bin/ for a file that is not
+// there: a program that nothing imports.
 func (f dartFix) read(t *testing.T, files ...string) string {
 	t.Helper()
 	var src []byte
 	for _, name := range files {
 		b, err := os.ReadFile(filepath.Join(f.dir, "lib", name))
+		if os.IsNotExist(err) {
+			b, err = os.ReadFile(filepath.Join(f.dir, "bin", name))
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

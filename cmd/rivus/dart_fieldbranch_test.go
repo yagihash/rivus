@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -20,12 +18,7 @@ func TestDartBranchOnAFieldThatOnlyHoldsConstants(t *testing.T) {
 
 func runDartFieldBranch(t *testing.T, name string, least int) {
 	fx := dartFixture(t, name)
-	// (a program that nothing imports is under bin/)
-	topic := "topic.dart"
-	if _, err := os.Stat(filepath.Join(fx.dir, "bin", topic)); err == nil {
-		topic = "../bin/" + topic
-	}
-	src := fx.read(t, topic)
+	src := fx.read(t, "topic.dart")
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
 		seen := sourceFuncs(fx.analyze(t, flags))
 		cases := regexp.MustCompile(`(?m)^void (\w+[FC])\(`).FindAllStringSubmatch(src, -1)

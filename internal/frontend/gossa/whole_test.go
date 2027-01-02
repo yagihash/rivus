@@ -46,6 +46,15 @@ func TestWholeModules(t *testing.T) {
 			}
 		})
 	}
+	// go.work loads the module below too: its calls are seen
+	dir := below("ex.com/m/tools")
+	both := []*packages.Package{
+		{Module: &packages.Module{Path: "ex.com/m", Dir: dir, Main: true}},
+		{Module: &packages.Module{Path: "ex.com/m/tools", Dir: filepath.Join(dir, "tools"), Main: true}},
+	}
+	if !slices.Contains(wholeModules(dir, []string{"./..."}, both), "ex.com/m") {
+		t.Error("the module below is loaded, and the module is not whole")
+	}
 	// a directory under the module is not its root
 	pkgs := []*packages.Package{{Module: &packages.Module{Path: "ex.com/m", Dir: root, Main: true}}}
 	if got := wholeModules(filepath.Join(root, "sub"), []string{"./..."}, pkgs); len(got) != 0 {

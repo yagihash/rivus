@@ -4,7 +4,7 @@
 // is still reported; the change that removes it renames its case to C).
 // Every topic here is a constant of the program, and the program starts at main.
 // (cmd/rivus/dart_topic_test.go)
-import 'lib.dart';
+import 'package:topic/lib.dart';
 
 class Event {
   final String topic;

@@ -4,7 +4,7 @@
 // is still reported; the change that removes it renames its case to C).
 // The topic of a subscriber is a parameter that main fills with what it is given: not a constant.
 // (cmd/rivus/dart_topic_test.go)
-import 'lib.dart';
+import 'package:topic_sub/lib.dart';
 
 class Event {
   final String topic;
