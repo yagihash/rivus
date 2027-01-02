@@ -49,8 +49,9 @@ type copyClasses struct {
 	// first numbers
 	mg    []int8
 	pairs []copyPair
-	// ids are the numbers of the elements in each case, made when a copy first meets the case
+	// ids are the numbers of the elements in each case, made when a copy first meets the case; num how many they are
 	ids [classCut + classWidened + 1][]int32
+	num [classCut + classWidened + 1]int32
 }
 
 type copyPair struct {
@@ -141,40 +142,46 @@ func (c *copyClasses) number(s *state, fs []found, v, i int) int32 {
 			}
 			ids[j] = id
 		}
-		c.ids[v] = ids
+		c.ids[v], c.num[v] = ids, int32(len(seen))
 	}
 	return c.ids[v][i]
 }
 
-// copyOnce is what one copy has looked at. It grows with that, not with the cells of the destination times the elements
-// of the source: a bit for each number that a cell has seen, in words that are kept only where a bit is set.
+// copyOnce is what one copy has looked at: a bit for each number that a cell of the destination has seen. It grows with
+// that, not with the cells times the numbers: the words of a cell that has few bits are kept one by one, and a cell gets
+// all its words only when that takes no more than those it has (sparseBytes).
 type copyOnce struct {
 	s       *state
 	fs      []found
 	classes *copyClasses // nil: every element is looked at
-	cells   map[copyCellKey]int32
+	index   map[copyCellKey]int32
+	cells   []copyCell
 	words   map[copyWord]uint64
-	// the cell and the word that were asked for last: the elements of one cell, and numbers that follow each other, come
-	// one after another
+	// the cell that was asked for last: the elements of one cell come one after another
 	key  copyCellKey
-	cell int32 // 0: none yet
-	last copyWord
-	bits uint64
+	last int32 // in cells, plus one; 0: none yet
 }
 
-// copyCellKey is the cell of the destination (whether its path was cut is the case of the number). In a Dart function, a
-// write whose path is cut also records the name that the cut dropped (noteCut), so the places of two paths are not one
-// there (full).
+// copyCellKey is the cell of the destination in one case (copyClasses). In a Dart function, a write whose path is cut
+// also records the name that the cut dropped (noteCut), so the places of two paths are not one there (full).
 type copyCellKey struct {
 	loc  Loc
 	full string
+	v    uint8
 }
 
-// copyWord holds the bits of 64 numbers of one case in one cell.
-type copyWord struct {
-	cell, word int32
-	v          uint8
+// copyCell is the bits of one cell: all its words, or how many of them are in copyOnce.words.
+type copyCell struct {
+	all  []uint64
+	kept int32
 }
+
+// copyWord is the word of 64 numbers of a cell that does not have all its words.
+type copyWord struct{ cell, word int32 }
+
+// sparseBytes is about what a word that is kept by itself takes. A cell gets all its words, 8 bytes for each 64
+// numbers, when the ones that it has kept take as much.
+const sparseBytes = 32
 
 func (s *state) onceFor(c *collected) copyOnce {
 	return copyOnce{s: s, fs: c.found, classes: s.classesOf(c)}
@@ -182,9 +189,9 @@ func (s *state) onceFor(c *collected) copyOnce {
 
 // copyMark is the bit of an element that a copy looked at (the zero mark: the element is not compared).
 type copyMark struct {
-	o    *copyOnce
-	word copyWord
-	bit  uint64
+	o            *copyOnce
+	cell, number int32
+	v            uint8
 }
 
 // again says whether the found i, which lands at p, is as one that this copy looked at already. If not, done marks it
@@ -222,37 +229,56 @@ func (o *copyOnce) again(i int, p *place) (bool, copyMark) {
 		return false, copyMark{}
 	}
 	// placeBelow works the place out anew, in the same memory, when the path below the source changes
-	key := copyCellKey{loc: p.loc}
+	key := copyCellKey{loc: p.loc, v: uint8(v)}
 	if p.trunc && s.fn != nil && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 		key.full = p.norm
 	}
-	if o.cell == 0 || key != o.key {
-		cell := o.cells[key]
+	if o.last == 0 || key != o.key {
+		cell := o.index[key]
 		if cell == 0 {
-			if o.cells == nil {
-				o.cells, o.words = map[copyCellKey]int32{}, map[copyWord]uint64{}
+			if o.index == nil {
+				o.index, o.words = map[copyCellKey]int32{}, map[copyWord]uint64{}
 			}
-			cell = int32(len(o.cells) + 1)
-			o.cells[key] = cell
+			o.cells = append(o.cells, copyCell{})
+			cell = int32(len(o.cells))
+			o.index[key] = cell
 		}
-		o.key, o.cell = key, cell
+		o.key, o.last = key, cell
 	}
-	m := copyMark{o: o, word: copyWord{cell: o.cell, word: id / 64, v: uint8(v)}, bit: 1 << (id % 64)}
-	if m.word != o.last {
-		o.last, o.bits = m.word, o.words[m.word]
+	var bits uint64
+	if all := o.cells[o.last-1].all; all != nil {
+		bits = all[id/64]
+	} else {
+		bits = o.words[copyWord{o.last, id / 64}]
 	}
-	return o.bits&m.bit != 0, m
+	return bits&(1<<(id%64)) != 0, copyMark{o: o, cell: o.last, number: id, v: uint8(v)}
 }
 
 // done marks the element as looked at. Where a chain or a mark changed meanwhile, again finds it at the next element,
 // before a bit is read.
 func (m copyMark) done() {
-	if m.o == nil {
+	o := m.o
+	if o == nil || o.classes == nil {
 		return
 	}
-	bits := m.o.words[m.word] | m.bit
-	m.o.words[m.word] = bits
-	if m.word == m.o.last {
-		m.o.bits = bits
+	c, word, bit := &o.cells[m.cell-1], m.number/64, uint64(1)<<(m.number%64)
+	if c.all != nil {
+		c.all[word] |= bit
+		return
+	}
+	k := copyWord{m.cell, word}
+	bits := o.words[k]
+	o.words[k] = bits | bit
+	if bits != 0 {
+		return
+	}
+	c.kept++
+	if n := (o.classes.num[m.v] + 63) / 64; c.kept*sparseBytes >= n*8 {
+		c.all = make([]uint64, n)
+		for w := range n {
+			k := copyWord{m.cell, w}
+			c.all[w] = o.words[k]
+			delete(o.words, k)
+		}
 	}
 }

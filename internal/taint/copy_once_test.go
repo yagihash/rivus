@@ -72,6 +72,19 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 		}
 	})
 
+	// more elements than a cell keeps the bits of one by one
+	t.Run("very many elements in one cell", func(t *testing.T) {
+		s := fresh()
+		const n = 2000
+		for i := range n {
+			put(s, fmt.Sprintf("/a%d", i), RealElem("user_input", fmt.Sprintf("s%d", i)))
+		}
+		s.copyLoc(Loc{src, ""}, Loc{dst, deep}, hop)
+		if got := len(s.cells[dst][cut]); got != n {
+			t.Errorf("%d elements, want %d", got, n)
+		}
+	})
+
 	t.Run("two marks", func(t *testing.T) {
 		s := fresh()
 		put(s, "/s", real1)
