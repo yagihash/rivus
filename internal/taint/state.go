@@ -615,6 +615,11 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why, alias *aliasHop
 		// its reason (a call through the candidates of a dispatch, say) must not replace the one that put the whole element there
 		if _, ok := set[e.WithWhole()]; ok {
 			s.lowerMark(ref{l, e.WithWhole()}, m)
+			// the instruction wrote the value into the element that the cell holds: a read that leaves out what is
+			// overwritten (cellorder.go) looks at the writers of that one
+			if s.order != nil {
+				s.noteWrite(l.Root, l.Path, e.WithWhole())
+			}
 			return
 		}
 	}

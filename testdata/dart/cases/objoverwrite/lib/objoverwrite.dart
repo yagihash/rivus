@@ -980,3 +980,36 @@ void retSelfOwnSpawnN() {
   q.v = 'c10';
   sink(r.v);
 }
+
+// A value written over a string made from that same value, where the value is a parameter: the string holds all of it,
+// so the value alone adds no element, and the second write is the one that is read.
+void sameValueAfterMadeN(String x) {
+  final o = Box();
+  o.v = 'zz$x';
+  o.v = x;
+  sink(o.v);
+}
+
+void setValue(Box o, String s) {
+  o.v = s;
+}
+
+void sameValueByCalleeN(String x) {
+  final o = Box();
+  setValue(o, 'zz$x');
+  setValue(o, x);
+  sink(o.v);
+}
+
+void constantAfterMadeC(String x) {
+  final o = Box();
+  o.v = 'zz$x';
+  o.v = 'c10';
+  sink(o.v);
+}
+
+void passSource() {
+  sameValueAfterMadeN(source());
+  sameValueByCalleeN(source());
+  constantAfterMadeC(source());
+}
