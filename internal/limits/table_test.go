@@ -421,6 +421,9 @@ var bounds = []limit{
 
 // notLimits are the constants that the test finds which bound nothing that a flow goes through, with the reason.
 var notLimits = map[string]string{
+	"internal/taint/copyonce.go:copyMin":                  "the size of an answer from which a copy numbers its elements: a smaller one is copied element by element",
+	"internal/taint/copyonce.go:sparseBytes":              "when a copy keeps the bits of a cell as a whole: what it skips is the same",
+	"internal/taint/copyonce.go:maxCopyGuards":            "how many pairs of a mark and guards a copy tells apart: it looks at every element of the others",
 	"internal/frontend/gossa/position.go:cgoHeaderLines":  "the lines that cgo writes before the original file",
 	"internal/model/outranked.go:outrankedShown":          "how many functions a row of the report names: the others are counted",
 	"internal/taint/capdropped.go:maxDepCandidates":       "how far the note on a dropped capture is passed up inside a dependency: no flow is cut by it",

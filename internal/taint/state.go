@@ -259,7 +259,7 @@ type state struct {
 	hadOnly      bool
 	sortedElems  map[Loc]cachedElems
 	sortedPaths  map[Root]cachedPaths
-	collectMemo  map[Loc][]found         // active during one summary application
+	collectMemo  map[Loc]*collected      // active during one summary application
 	hadKeysMemo  map[int]map[hadKey]bool // whose data each index of the callee's Summary.Had stands for, during one summary application (hadKeys)
 	collectCache map[Loc]cachedCollect
 	traceMemo    map[ref]traced
@@ -326,6 +326,7 @@ type state struct {
 	// lowerVer: how many times a mark got lower in the cells of each root. staleMarks: the function was left before its
 	// fixed point, so a lower mark may not have been handed on (analyze).
 	lowerVer   map[Root]int
+	lowers     int // how many times a mark got lower, in all cells (copyonce.go)
 	staleMarks bool
 	// cutting and making are what the instruction or the move that is being followed does to the place of a value
 	// (madeplace.go).
@@ -692,6 +693,11 @@ func touches(l, p string) bool {
 // everything stored below it. Of a part that the declared types do not have,
 // it reads the one cell where such parts are written too (typedCell).
 func (s *state) collect(l Loc) []found {
+	return s.answerOf(l).found
+}
+
+// answerOf is collect with the answer itself, which holds what is worked out about it (copyonce.go).
+func (s *state) answerOf(l Loc) *collected {
 	lp, wild := normPath(l.Path)
 	if s.opaque[l.Root] && hasIdxSeg(lp) {
 		// a function that is not read had the memory (it may have moved the elements: a sort): any element may be where
@@ -708,7 +714,7 @@ func (s *state) collect(l Loc) []found {
 	ver := s.rootVer[l.Root]
 	if c, ok := s.collectCache[l]; ok {
 		if c.ver == ver {
-			return c.found
+			return c.collected
 		}
 		// Something was added to the root, but not necessarily to what this
 		// location reads: if not, the answer stands.
@@ -722,11 +728,11 @@ func (s *state) collect(l Loc) []found {
 			}
 		}
 		if !stale {
-			s.collectCache[l] = cachedCollect{ver, c.found}
+			s.collectCache[l] = cachedCollect{ver, c.collected}
 			if s.collectMemo != nil {
-				s.collectMemo[l] = c.found
+				s.collectMemo[l] = c.collected
 			}
-			return c.found
+			return c.collected
 		}
 	}
 	out := s.collectUncached(l, lp, wild)
@@ -734,11 +740,12 @@ func (s *state) collect(l Loc) []found {
 	if s.collectCache == nil {
 		s.collectCache = map[Loc]cachedCollect{}
 	}
-	s.collectCache[l] = cachedCollect{ver, out}
+	answer := &collected{found: out}
+	s.collectCache[l] = cachedCollect{ver, answer}
 	if s.collectMemo != nil {
-		s.collectMemo[l] = out
+		s.collectMemo[l] = answer
 	}
-	return out
+	return answer
 }
 
 func (s *state) collectUncached(l Loc, lp string, wild bool) []found {

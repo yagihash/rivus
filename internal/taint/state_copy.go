@@ -25,7 +25,9 @@ func (s *state) copyLocFiltered(src, dst Loc, w func(f found) *why, withParams b
 // cell is not the union of the elements).
 func (s *state) copyLocSkipping(src, dst Loc, w func(f found) *why, withParams bool, skip func(f found) bool, mapCell bool) {
 	at := placeBelow{dst: dst}
-	for _, f := range s.collect(src) {
+	read := s.answerOf(src)
+	once := s.onceFor(read)
+	for i, f := range read.found {
 		if skip != nil && skip(f) {
 			continue
 		}
@@ -53,8 +55,13 @@ func (s *state) copyLocSkipping(src, dst Loc, w func(f found) *why, withParams b
 			}
 		}
 		dl, dp := at.place(s, rel)
+		again, mark := once.again(i, dp)
+		if again {
+			continue
+		}
 		f.E = s.carried(f)
 		if s.plainExistsAt(dp, f.E, ref{f.Cell, f.Orig}, true, s.markOf(f)) {
+			mark.done()
 			continue
 		}
 		note := s.withContainerNote
@@ -62,6 +69,7 @@ func (s *state) copyLocSkipping(src, dst Loc, w func(f found) *why, withParams b
 			note = s.withMapCellNote // a map read by a key (readCell): the cell of that key is not the union of the elements
 		}
 		s.add(dl, f.E, s.markSeq(note(w(f), src.Path, f.Cell.Path, dl.Path), src.Root, dl.Root))
+		mark.done()
 	}
 }
 
