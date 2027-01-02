@@ -398,7 +398,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					}
 				}
 				mark := x.mark.then(oe.mark)
-				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(list.targets(s), x.E, nf, x.From != nil, len(extra) == 0, mark) {
+				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothingTo(list, x.E, nf, x.From != nil, len(extra) == 0, mark) {
 					continue
 				}
 				var w *why

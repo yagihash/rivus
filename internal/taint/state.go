@@ -330,6 +330,10 @@ type state struct {
 	adds      int
 	// the destinations that addsNothing looked at, and those that were placed for it (Engine.dstsChecked)
 	dstsChecked, dstsPlaced int
+	// nothing remembers where addsNothing found nothing to add (nothingmemo.go); chainWalks counts its comparisons of
+	// the guards of two chains
+	nothing    *nothingMemo
+	chainWalks int
 	// uncheckedAdds is the part of adds that is second values of already_checked, which Budget does not count: they
 	// must not cut a function short before the real values are all there.
 	uncheckedAdds int
@@ -639,6 +643,9 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why, alias *aliasHop
 			s.paramElems[l] = held
 		}
 		*held++
+		if *held == maxCellElems+1 {
+			s.nothing.widen(l)
+		}
 	}
 	s.changed = true
 	s.adds++

@@ -25,6 +25,7 @@ func (s *state) sameChainGuards(old *why, nf ref, hasNf bool) bool {
 	if old.unguarded() || (old.from == nil && !hasNf) || (old.from != nil && hasNf && *old.from == nf) {
 		return true
 	}
+	s.chainWalks++
 	var og, ng []Guard
 	var oo, no bool
 	if old.from != nil {
