@@ -15,7 +15,7 @@ func (s *state) cutReads(reads []Loc, full [][]found) []found {
 	var had map[ref]bool // made for the first path that is cut: most are not
 	for _, l := range reads {
 		p, _ := normPath(l.Path)
-		kept, cut := s.trunc(p, s.k())
+		kept, cut := s.trunc(l.Root, p, s.k())
 		if !cut {
 			continue
 		}

@@ -150,7 +150,7 @@ func (s *state) writersPut(v *sg.Value, seen map[*sg.Value]bool) []*sg.Value {
 		l := cells[len(cells)-1]
 		cells = cells[:len(cells)-1]
 		// cut as every access path is, so that `x = x.kids[0]` ends
-		l.Path, _ = s.trunc(l.Path, s.k())
+		l.Path, _ = s.trunc(l.Root, l.Path, s.k())
 		if _, given := s.paramRoot[l.Root]; given || met[l] {
 			continue
 		}

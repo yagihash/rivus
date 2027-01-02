@@ -135,7 +135,7 @@ func (s *state) copiedBack(l Loc) iter.Seq[Loc] {
 				}
 				for _, src := range s.copyOf[Loc{c.Root, c.Path[:i]}] {
 					next := Loc{src.Root, src.Path + c.Path[i:]}
-					next.Path, _ = s.trunc(next.Path, s.k()) // a path that grows round a loop of copies is cut: the walk ends
+					next.Path, _ = s.trunc(next.Root, next.Path, s.k()) // a path that grows round a loop of copies is cut: the walk ends
 					if !seen[next] {
 						seen[next] = true
 						work = append(work, next)

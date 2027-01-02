@@ -49,7 +49,7 @@ func (s *state) reachesUnfollowed(l Loc, path string, visited map[heldNode]bool,
 		return false
 	}
 	// cut as every access path is, so that `t = t.kids[0]` ends
-	l.Path, _ = s.trunc(l.Path, s.k())
+	l.Path, _ = s.trunc(l.Root, l.Path, s.k())
 	n := heldNode{l, path, askedThrough} // valueFollowed asks of what was read out of a value
 	if _, clear := s.heldClear[n]; clear || visited[n] {
 		return false

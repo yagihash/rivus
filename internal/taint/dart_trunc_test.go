@@ -34,7 +34,7 @@ func TestDartDeepTrunc(t *testing.T) {
 		if c.fn.Dep {
 			k = 2
 		}
-		got, _ := s.trunc(c.path, k)
+		got, _ := s.trunc(unknownRoot, c.path, k)
 		if got != c.want {
 			t.Errorf("%s: trunc(%q, %d) = %q, want %q", c.name, c.path, k, got, c.want)
 		}

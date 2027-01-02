@@ -343,7 +343,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 		if sum == nil || len(sum.Aliases) == 0 {
 			continue
 		}
-		argv := append(append([]*sg.Value(nil), in.Args...), bindings...)
+		argv := s.callOf(in).paramValues(fns[0].fn, bindings)
 		for _, a := range sum.Aliases {
 			if a.Kind == aliasSibling {
 				if a.Index < len(in.Dsts) && s.addSiblings(Loc{own(in.Dsts[a.Index]), a.Path}, Loc{own(in.Dsts[a.Index]), a.TPath}) {
@@ -785,7 +785,7 @@ func (s *state) throughPointers(ls []Loc) []Loc {
 				continue
 			}
 			for _, t := range s.pointees([]Loc{{out[n].Root, p[:i]}}) {
-				path, _ := s.trunc(t.Path+p[i+2:], s.k())
+				path, _ := s.trunc(t.Root, t.Path+p[i+2:], s.k())
 				if next := (Loc{t.Root, path}); !seen[next] {
 					seen[next] = true
 					out = append(out, next)
@@ -836,7 +836,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 				continue
 			}
 			if argv == nil {
-				argv = append(s.callOf(in).paramOperands(c.fn), bindings...)
+				argv = s.callOf(in).paramValues(c.fn, bindings)
 			}
 			// (Go: the argument itself, not a field of it)
 			self := a.TPath == "" && !dart && !s.eng.prog.HasEnv

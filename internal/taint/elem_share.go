@@ -139,6 +139,6 @@ func sameDispatch(a, b *dispatchSpec) bool {
 	if a == b {
 		return true
 	}
-	return a != nil && b != nil && a.recv == b.recv && a.fnID == b.fnID && a.env == b.env &&
+	return a != nil && b != nil && a.recv == b.recv && a.field == b.field && a.captured == b.captured && a.boundBy == b.boundBy && a.bound == b.bound && a.fnID == b.fnID && a.env == b.env &&
 		slices.Equal(a.all, b.all) && slices.Equal(a.heirs, b.heirs) && slices.Equal(a.ids, b.ids)
 }

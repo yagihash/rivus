@@ -88,7 +88,7 @@ func (s *state) returnedSlots(v *sg.Value) []Loc {
 				continue
 			}
 			if argv == nil {
-				argv = append(s.callOf(in).paramOperands(c.fn), bindings...)
+				argv = s.callOf(in).paramValues(c.fn, bindings)
 			}
 			if a.Param < len(argv) && argv[a.Param] != nil {
 				out = append(out, s.throughPointers(s.argReferents(argv[a.Param], a.TPath))...)

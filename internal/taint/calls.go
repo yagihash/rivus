@@ -141,6 +141,13 @@ func (c *callCtx) paramOperands(fn *sg.Func) []*sg.Value {
 	return args
 }
 
+// paramValues is what the parameters of fn, and then the values it captured (bindings), are at the call: the list that an
+// index of a summary (AliasOut.Param, Index) counts in. The operands of the instruction (sg.Instr.Args) are not that list:
+// of a call of a function value they begin with the value that is called.
+func (c *callCtx) paramValues(fn *sg.Func, bindings []*sg.Value) []*sg.Value {
+	return append(c.paramOperands(fn), bindings...)
+}
+
 // valueCtx is the call seen as a call of the candidate: the rules name it, and
 // a method taken as a function has the receiver as its first argument.
 func (s *state) valueCtx(cc *callCtx, c ir.ValueCand) *callCtx {

@@ -193,7 +193,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	out.TypeAliases = typeAliases(p)
 	out.NamedTypes = named.sorted()
 	out.BoxedWrites = writers.boxedWrites()
-	out.Types = structTypes(pkgs)
+	out.Types, out.DefinedTypes = declaredTypes(pkgs)
 	writers.seal(out.Types)
 	if opts.All && p.SSA != nil {
 		rest := map[*types.Package]bool{}
@@ -202,7 +202,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 				rest[pkg.Pkg] = true
 			}
 		}
-		out.LibraryTypes = structTypes(rest)
+		out.LibraryTypes, out.LibraryDefinedTypes = declaredTypes(rest)
 	}
 	return out, nil
 }
@@ -874,11 +874,10 @@ func typeAliases(p *gossa.Program) []ir.TypeAlias {
 	return out
 }
 
-// structTypes lists the struct types that the packages declare at the top level (a type declared in a function, and a
-// generic one, is left out), with their fields in the order of the source. The name of a field is the one a field_load
-// and a field_store use (fieldName).
-func structTypes(pkgs map[*types.Package]bool) []ir.TypeInfo {
-	var out []ir.TypeInfo
+// declaredTypes lists the named types that the packages declare at the top level (a type declared in a function, and a
+// generic one, is left out): the struct types with their fields in the order of the source, and what each other type is.
+// The name of a field is the one a field_load and a field_store use (fieldName).
+func declaredTypes(pkgs map[*types.Package]bool) (structs []ir.TypeInfo, defined []ir.DefinedType) {
 	for pkg := range pkgs {
 		sc := pkg.Scope()
 		for _, n := range sc.Names() {
@@ -891,7 +890,13 @@ func structTypes(pkgs map[*types.Package]bool) []ir.TypeInfo {
 				continue
 			}
 			st, ok := named.Underlying().(*types.Struct)
-			if !ok || st.NumFields() == 0 {
+			if !ok {
+				if named.Underlying() != types.Typ[types.Invalid] { // a declaration that did not type-check says nothing
+					defined = append(defined, ir.DefinedType{ID: ir.TypeID(typeString(named)), Underlying: ir.TypeID(typeString(named.Underlying()))})
+				}
+				continue
+			}
+			if st.NumFields() == 0 {
 				continue
 			}
 			info := ir.TypeInfo{ID: ir.TypeID(typeString(named))}
@@ -902,11 +907,12 @@ func structTypes(pkgs map[*types.Package]bool) []ir.TypeInfo {
 				}
 				info.Fields = append(info.Fields, field)
 			}
-			out = append(out, info)
+			structs = append(structs, info)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
+	sort.Slice(structs, func(i, j int) bool { return structs[i].ID < structs[j].ID })
+	sort.Slice(defined, func(i, j int) bool { return defined[i].ID < defined[j].ID })
+	return structs, defined
 }
 
 // isStringType reports whether t is a string type: s[i] of it reads one byte of a text (a map is not).

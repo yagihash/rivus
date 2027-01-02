@@ -1,9 +1,5 @@
 package taint
 
-import (
-	"github.com/yagihash/rivus/internal/sg"
-)
-
 // What a constructor handed back and is handed on (Go).
 //
 // A function, or a method, that calls a constructor may return what it got, put it or one of its fields into another object,
@@ -29,7 +25,7 @@ func (s *state) handedOnTargets() map[handedOn]bool {
 		if sum == nil {
 			continue
 		}
-		argv := append(append([]*sg.Value(nil), in.Args...), bindings...)
+		argv := s.callOf(in).paramValues(fns[0].fn, bindings)
 		for _, a := range sum.Aliases {
 			if a.Kind != OutResult || a.Param >= len(argv) || argv[a.Param] == nil {
 				continue

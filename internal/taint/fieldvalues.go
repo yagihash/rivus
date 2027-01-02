@@ -27,8 +27,9 @@ const (
 	maxFieldSteps = 4000
 )
 
-// fieldValues is what is stored in a field, each list sorted. Both are empty when nothing is stored but nil. A field
-// that is never stored holds the zero value of its type, which is not told: where that type cannot be nil (a struct, a
+// fieldValues is what is stored in a field, each list sorted, a type by the name behind its aliases. Both are empty when
+// nothing is stored but a nil that has no methods (a nil of a type with a name is a value of the type: a method runs
+// with it as its receiver). A field that is never stored holds the zero value of its type, which is not told: where that type cannot be nil (a struct, a
 // type parameter), an empty answer does not say that there is nothing to call.
 type fieldValues struct {
 	types, funcs []string
@@ -408,7 +409,12 @@ func (w *objectTrace) fact(x located, out *fieldValues) bool {
 		out.funcs = append(out.funcs, string(v.FuncID))
 		return true
 	case isNilConst(v) && canBeNil(x.fr.fn, v):
-		return true // nothing to call
+		// A nil interface, and a nil of a type with no name, hold nothing to call. Only a field of a type parameter gets
+		// here with a nil of a type that has a name and methods.
+		if t := string(v.Type); v.Class != ir.ClassInterface && namesAType(t) {
+			out.types = append(out.types, w.canon(t))
+		}
+		return true
 	case v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpMakeClosure:
 		out.funcs = append(out.funcs, string(v.Instr.IR.Func))
 		return true
@@ -420,11 +426,14 @@ func (w *objectTrace) fact(x located, out *fieldValues) bool {
 		t = string(v.Type) // the zero value of a struct or of a type parameter
 	}
 	if namesAType(t) {
-		out.types = append(out.types, t)
+		out.types = append(out.types, w.canon(t))
 		return true
 	}
 	return w.stop("the type of a stored value is not told")
 }
+
+// canon is the type behind the aliases that t is written with: the name that the candidates of a call have.
+func (w *objectTrace) canon(t string) string { return w.h.prog.IR.CanonType().Canon(t) }
 
 // namesAType says whether t is a type with a name, or a pointer to one, written with its package (as the IR writes a
 // class of Dart and a named type of Go), whose type arguments are such types or predeclared ones. A type parameter has
