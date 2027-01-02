@@ -359,7 +359,7 @@ const unknownDestDetail = "data that rivus follows is written through a referenc
 
 // noteUnknownDest keeps, for sayUnknownDests, a write of what carries something through the reference dest.
 func (s *state) noteUnknownDest(in *sg.Instr, dest *sg.Value) {
-	if !s.isGo && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
+	if !s.isGo && !s.traits.refVars {
 		return
 	}
 	if o := s.unknownOrigin(dest, false, askedOrigins{}); o != "" {

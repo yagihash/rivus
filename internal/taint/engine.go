@@ -436,6 +436,7 @@ func (e *Engine) newState(fn *sg.Func) *state {
 	return &state{
 		eng: e, fn: fn, coarse: e.coarse[fn] != nil,
 		isGo:        fn != nil && ir.LangOf(ir.FuncID(fn.ID)) == ir.LangGo,
+		traits:      e.aliasTraitsOf(fn),
 		cells:       map[Root]map[string]Set{},
 		paramRoot:   map[Root]int{},
 		findings:    map[findingKey]*rawFinding{},

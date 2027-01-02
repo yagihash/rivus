@@ -16,7 +16,7 @@ import (
 // a pointer to (a part of) a parameter.
 func (s *state) slotAliasOuts(rets []Loc, idx []int, add func(AliasOut)) {
 	for slot, targets := range s.ptrAlias {
-		rustHeld := s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart && holdsAliasCall(s, targets)
+		rustHeld := s.traits.envPointers && holdsAliasCall(s, targets)
 		from := s.slotOwners(slot, rets, idx)
 		if len(from) == 0 {
 			continue
@@ -196,7 +196,7 @@ func (s *state) copySources(in *sg.Instr) []Loc {
 // copyOrigins are the cells of the variable that the value v is a copy or a load of (Rust: a struct that is moved out of a variable is a
 // copy of it, and the pointers it holds are recorded at the variable's cell, not at the temporary). Nothing for another language.
 func (s *state) copyOrigins(v *sg.Value) []Loc {
-	if v == nil || v.Kind != sg.KResult || v.Instr == nil || !s.eng.prog.HasEnv || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
+	if v == nil || v.Kind != sg.KResult || v.Instr == nil || !s.traits.envPointers {
 		return nil
 	}
 	var out []Loc

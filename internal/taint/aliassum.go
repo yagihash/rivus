@@ -262,10 +262,10 @@ func (s *state) retGlobalAliases() []AliasOut {
 // Go says these relations by narrow emitters, one shape at a time, to keep the summaries small: one emitter that says all of
 // ptrAlias more than doubled the work of the analysis of rivus itself.
 func (s *state) summaryAliases(sum *Summary) []AliasOut {
-	if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
+	if !s.traits.refVars {
 		var out []AliasOut
 		var held heldGraph // what the walks of this summary know of ptrAlias, and whether one of them left something out
-		if s.eng.prog.HasEnv {
+		if s.traits.envPointers {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
 			out = append(append(s.capSummaryAliases(sum), s.paramStoreAliases(&held)...), s.getterAliases()...)
@@ -283,7 +283,7 @@ func (s *state) summaryAliases(sum *Summary) []AliasOut {
 		out = append(out, s.retGlobalAliases()...)
 		all := slices.Clone(out) // (boundAliases reorders and cuts out in place)
 		out, sum.AliasesDeep, sum.AliasesCut = boundAliases(out, aliasDepth(s.eng.opts.K))
-		if !s.eng.prog.HasEnv && s.fn.Recv {
+		if s.traits.copiesValues && s.fn.Recv {
 			sum.Unfollowed = slices.DeleteFunc(distinctAliases(s.madeAliases(&held)), func(a AliasOut) bool { return slices.Contains(out, a) })
 		}
 		sum.AliasesDeep, sum.AliasesCut = sum.AliasesDeep || held.deep, sum.AliasesCut || held.many
@@ -498,11 +498,11 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 // (ofParamElement) is also what is below the cell's "/*", which the callers know (heldBehindElem).
 func (s *state) argReferents(v *sg.Value, tpath string) []Loc {
 	at := s.locs(v)
-	if rest, ok := strings.CutPrefix(tpath, "/*"); ok && (rest == "" || rest[0] == '/') && s.isGo && !pointerLike(v) {
+	if rest, ok := strings.CutPrefix(tpath, "/*"); ok && (rest == "" || rest[0] == '/') && s.traits.boxesValues && !pointerLike(v) {
 		if refs := s.ifaceReferents(v); len(refs) > 0 {
 			at, tpath = refs, rest
 		}
-	} else if s.isGo && v.Class == ir.ClassInterface {
+	} else if s.traits.boxesValues && v.Class == ir.ClassInterface {
 		slots := s.ifaceSlots(v)
 		held := append(s.heldByIface(v), s.ifaceHeld(slots)...)
 		for _, l := range slots {
@@ -597,8 +597,8 @@ func (s *state) ifaceHeld(slots []Loc) []Loc {
 // element (loadCopies).
 func (s *state) collectAliasCalls() {
 	s.aliasCalls, s.funcLoads, s.mapLists = s.aliasCalls[:0], s.funcLoads[:0], s.mapLists[:0]
-	dart := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
-	if !dart && s.eng.prog.HasEnv {
+	dart := s.traits.refVars
+	if s.traits.envPointers {
 		s.collectRustAliasCalls()
 		return
 	}
@@ -643,7 +643,7 @@ func (s *state) collectAliasCalls() {
 // container, and what it adds (a function value among others) is not a value of the object that the closure captured. Taken as one,
 // a bound method that a list holds put into its receiver every function value that the list was given.
 func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
-	if len(s.capAlias) == 0 || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
+	if len(s.capAlias) == 0 || !s.traits.refVars {
 		return
 	}
 	cut, cutNames := splitCut(cutNames)
@@ -810,7 +810,6 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 	if len(fns) == 0 {
 		return retAliased{}
 	}
-	dart := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
 	var out []Loc
 	var args []*sg.Value
 	// a model's row or a rule's site at this call puts what it says on the result's own object. So may a function that a function
@@ -828,7 +827,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 				out = append(out, Loc{Root{V: a.Global}, a.TPath})
 				continue
 			}
-			if a.Kind != aliasRet || (!dart && !s.eng.prog.HasEnv && s.rowStandsForBody(in, c.fn)) {
+			if a.Kind != aliasRet || (s.traits.copiesValues && s.rowStandsForBody(in, c.fn)) {
 				only = false
 				continue
 			}
@@ -836,7 +835,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 				argv = s.callOf(in).paramValues(c.fn, bindings)
 			}
 			// (Go: the argument itself, not a field of it)
-			self := a.TPath == "" && !dart && !s.eng.prog.HasEnv
+			self := a.TPath == "" && s.traits.copiesValues
 			// In a call cycle the argument is often a part of a parameter, and the result would add each round's part to it: the
 			// parts are then merged into the whole, which loses its shape. The callers outside the cycle are told.
 			if a.Param >= len(argv) || argv[a.Param] == nil || self && s.inSameCycle(c.fn) {
@@ -849,7 +848,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 				// an interface value that is called through: the object is what it points to, and the result keeps its own
 				places = s.boxedPlaces(argv[a.Param])
 				only = false
-			} else if !dart && !s.eng.prog.HasEnv && argv[a.Param].Class == ir.ClassInterface {
+			} else if s.traits.copiesValues && argv[a.Param].Class == ir.ClassInterface {
 				// what a method of an interface value hands back is a part of what the value holds, wherever it was loaded from
 				places = s.argReferents(argv[a.Param], "")
 				only = false
@@ -860,7 +859,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 					continue
 				}
 				out = append(out, Loc{l.Root, l.Path + a.TPath})
-				if dart || s.isGo && throughElem(a.TPath) {
+				if s.traits.refVars || s.isGo && throughElem(a.TPath) {
 					out = append(out, s.retPointees(l, a.TPath)...)
 				}
 			}
@@ -878,7 +877,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) retAliased {
 // retAliasOuts are the entries of the summary of the callee of a call that say that its result idx is a reference into a parameter
 // (aliasRet), when retAliasLocs reads them for this call: the result is then those places of the arguments.
 func (s *state) retAliasOuts(in *sg.Instr, sum *Summary, v *sg.Value, idx int) []AliasOut {
-	if !s.eng.prog.HasEnv || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || !pointerLike(v) || len(s.retAliasLocs(in, v).locs) == 0 {
+	if !s.traits.envPointers || !pointerLike(v) || len(s.retAliasLocs(in, v).locs) == 0 {
 		return nil
 	}
 	var out []AliasOut
@@ -903,7 +902,7 @@ func coveredByRetAlias(as []AliasOut, e Elem) bool {
 
 // elemPointees are the pointees of the element cells of a list or a map: the objects that were put into it (Dart, Go and Rust: heldelem.go).
 func (s *state) elemPointees(slots []Loc) []Loc {
-	if s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart && len(s.heldCalls) == 0 {
+	if s.traits.envPointers && len(s.heldCalls) == 0 {
 		return nil // Rust: only a function that puts a `&mut` into a container
 	}
 	return s.pointees(slots)

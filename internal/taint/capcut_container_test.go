@@ -24,6 +24,7 @@ func TestCapCutMirrorUncutWriteToAContainerStaysOutOfWhatItsClosuresCaptured(t *
 			capAlias: capSlot,
 			capMade:  capSlot,
 		}
+		s.traits = s.eng.aliasTraitsOf(s.fn)
 		n := 0
 		s.capCutMirror(Loc{Root: holder}, cutNames, func(Loc) { n++ })
 		return n
