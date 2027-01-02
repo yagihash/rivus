@@ -2,6 +2,7 @@ package taint
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -14,15 +15,13 @@ import (
 // one thing only, and both must be looked at.
 func TestCopyLooksAtWhatDiffers(t *testing.T) {
 	str := &sg.Value{Class: ir.ClassString}
-	num := &sg.Value{Class: ir.ClassNumber}
 	src := Root{str, -1}
 	dst := Root{str, 0}
-	// cut: a destination below the depth limit, so that the cells below it are one
-	const cut = "/u/v/w"
+	// deep is a destination below the depth limit: what lands there is cut to the one cell cut. Only there, and in a cell
+	// that widens, are elements compared
+	const cut, deep = "/u/v/w", "/u/v/w/z"
 	x, y := ParamElem(1, "/p"), ParamElem(1, "/q")
 	real1 := RealElem("user_input", "site-1")
-	typedA, typedB := real1, real1
-	typedA.path, typedB.path = intern("pkg.A"), intern("pkg.B")
 
 	fresh := func() *state {
 		return &state{eng: &Engine{opts: DefaultOptions()}, fn: &sg.Func{ID: "p.f"}, cells: map[Root]map[string]Set{}}
@@ -53,12 +52,12 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 
 	t.Run("two cells of the destination", func(t *testing.T) {
 		s := fresh()
-		put(s, "/a", x)
-		put(s, "/b", x)
+		put(s, "/a/z", x)
+		put(s, "/b/z", x)
 		many(s, "/f")
-		s.copyLoc(Loc{src, ""}, Loc{dst, ""}, hop)
-		if !at(s, "/a", x) || !at(s, "/b", x) {
-			t.Errorf("/a %v /b %v, want both", at(s, "/a", x), at(s, "/b", x))
+		s.copyLoc(Loc{src, ""}, Loc{dst, "/u/v"}, hop)
+		if !at(s, "/u/v/a", x) || !at(s, "/u/v/b", x) {
+			t.Errorf("a %v b %v, want both", at(s, "/u/v/a", x), at(s, "/u/v/b", x))
 		}
 	})
 
@@ -67,7 +66,7 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 		put(s, "/a", x)
 		put(s, "/b", y)
 		many(s, "/f")
-		s.copyLoc(Loc{src, ""}, Loc{dst, cut}, hop)
+		s.copyLoc(Loc{src, ""}, Loc{dst, deep}, hop)
 		if !at(s, cut, x) || !at(s, cut, y) {
 			t.Errorf("x %v y %v, want both", at(s, cut, x), at(s, cut, y))
 		}
@@ -79,12 +78,12 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 		put(s, "/s/t", real1)
 		many(s, "/s/t")
 		s.marks.set(ref{Loc{src, "/s"}, real1}, markWidened)
-		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, ""}, func(f found) *why {
+		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, deep}, func(f found) *why {
 			w := hop(f)
 			w.mark = s.markOf(f)
 			return w
 		})
-		if m := s.marks.get(ref{Loc{dst, ""}, real1}); m != 0 {
+		if m := s.marks.get(ref{Loc{dst, cut}, real1}); m != 0 {
 			t.Errorf("mark %v, want none: the element also came without one", m)
 		}
 	})
@@ -95,8 +94,8 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 		put(s, "/s/t", real1)
 		many(s, "/s/t")
 		guarded(s, "/s", real1)
-		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, ""}, hop)
-		if gs := chain(t, s, "", real1); len(gs) != 0 {
+		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, deep}, hop)
+		if gs := chain(t, s, cut, real1); len(gs) != 0 {
 			t.Errorf("guards %v, want none: the element also came without one", gs)
 		}
 	})
@@ -109,7 +108,7 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 		guarded(s, "/s", real1)
 		guarded(s, "/s/t", real1)
 		changed := false
-		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, ""}, func(f found) *why {
+		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, deep}, func(f found) *why {
 			if !changed && f.E == real1 {
 				changed = true
 				s.cells[src]["/s/t"][real1].mk().guards = nil
@@ -117,7 +116,7 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 			}
 			return hop(f)
 		})
-		if gs := chain(t, s, "", real1); len(gs) != 0 {
+		if gs := chain(t, s, cut, real1); len(gs) != 0 {
 			t.Errorf("guards %v, want none: the second came without one", gs)
 		}
 	})
@@ -130,7 +129,7 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 		s.marks.set(ref{Loc{src, "/s"}, real1}, markWidened)
 		s.marks.set(ref{Loc{src, "/s/t"}, real1}, markWidened)
 		lowered := false
-		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, ""}, func(f found) *why {
+		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, deep}, func(f found) *why {
 			if !lowered && f.E == real1 {
 				lowered = true
 				s.lowerMark(ref{Loc{src, "/s/t"}, real1}, 0)
@@ -139,7 +138,7 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 			w.mark = s.markOf(f)
 			return w
 		})
-		if m := s.marks.get(ref{Loc{dst, ""}, real1}); m != 0 {
+		if m := s.marks.get(ref{Loc{dst, cut}, real1}); m != 0 {
 			t.Errorf("mark %v, want none", m)
 		}
 	})
@@ -151,10 +150,10 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 		many(s, "/s/t")
 		s.marks.set(ref{Loc{src, "/s"}, real1}, markWidened)
 		s.marks.set(ref{Loc{src, "/s/t"}, real1}, markWidened)
-		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, "/one"}, hop)
+		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, "/u/v/one/z"}, hop)
 		s.lowerMark(ref{Loc{src, "/s/t"}, real1}, 0)
-		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, "/two"}, hop)
-		if m := s.marks.get(ref{Loc{dst, "/two"}, real1}); m != 0 {
+		s.copyLoc(Loc{src, "/s/t"}, Loc{dst, "/u/v/two/z"}, hop)
+		if m := s.marks.get(ref{Loc{dst, "/u/v/two"}, real1}); m != 0 {
 			t.Errorf("mark %v, want none", m)
 		}
 	})
@@ -166,7 +165,7 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 			put(s, "/a", ParamElem(1, fmt.Sprintf("/from%d", i)))
 		}
 		put(s, "/b", x)
-		s.copyLoc(Loc{src, ""}, Loc{dst, cut}, hop)
+		s.copyLoc(Loc{src, ""}, Loc{dst, deep}, hop)
 		if !at(s, cut, ParamElem(1, "")) {
 			t.Error("the cell does not hold the whole of the parameter")
 		}
@@ -183,7 +182,7 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 		put(s, "/a", x)
 		put(s, "/b", ParamElem(1, "/cap:0"))
 		many(s, "/f")
-		s.copyLoc(Loc{src, ""}, Loc{dst, cut}, func(f found) *why {
+		s.copyLoc(Loc{src, ""}, Loc{dst, deep}, func(f found) *why {
 			w := hop(f)
 			w.mk().guards = guard
 			return w
@@ -194,39 +193,35 @@ func TestCopyLooksAtWhatDiffers(t *testing.T) {
 	})
 
 	t.Run("each try of a number", func(t *testing.T) {
+		// a cell of a number that is full, and a byte read out of a text: both tries are counted
 		s := fresh()
-		put(s, "/s", real1)
-		put(s, "/s/t", real1)
+		number := Root{&sg.Value{Class: ir.ClassNumber, Type: "byte"}, -1}
+		held := int32(maxCellElems + 1)
+		s.paramElems = map[Loc]*int32{{number, ""}: &held}
+		put(s, "/s", ParamElem(1, "/p"))
+		put(s, "/s/t", ParamElem(1, "/p/t"))
 		many(s, "/s/t")
-		s.copyLoc(Loc{src, "/s/t"}, Loc{Root{num, -1}, ""}, hop)
-		if s.numericCount != 2 {
-			t.Errorf("numeric_stops %d, want 2", s.numericCount)
+		s.copyLoc(Loc{src, "/s/t"}, Loc{number, ""}, hop)
+		if s.charCount != 2 {
+			t.Errorf("char_reads %d, want 2", s.charCount)
 		}
 	})
 
 	// one answer of collect, copied in two ways
-	for _, c := range []struct {
-		name string
-		a, b Elem
-		set  func(s *state, on bool)
-	}{
-		{"types are forgotten by one copy only", typedA, typedB, func(s *state, on bool) { s.copyAnyType = on }},
-		{"characters are not made by one copy only", real1, real1.WithChar(true), func(s *state, on bool) { s.noChar = on }},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			s := fresh()
-			put(s, "/s", c.a)
-			put(s, "/s", c.b)
-			many(s, "/s")
-			c.set(s, true)
-			s.copyLoc(Loc{src, "/s"}, Loc{dst, "/one"}, hop)
-			c.set(s, false)
-			s.copyLoc(Loc{src, "/s"}, Loc{dst, "/two"}, hop)
-			if !at(s, "/two", c.a) || !at(s, "/two", c.b) {
-				t.Errorf("a %v b %v, want both", at(s, "/two", c.a), at(s, "/two", c.b))
-			}
-		})
-	}
+	t.Run("characters are not made by one copy only", func(t *testing.T) {
+		s := fresh()
+		charA := real1.WithChar(true)
+		put(s, "/s", real1)
+		put(s, "/s", charA)
+		many(s, "/s")
+		s.noChar = true
+		s.copyLoc(Loc{src, "/s"}, Loc{dst, deep}, hop)
+		s.noChar = false
+		s.copyLoc(Loc{src, "/s"}, Loc{dst, "/x/y/z/w"}, hop)
+		if !at(s, "/x/y/z", real1) || !at(s, "/x/y/z", charA) {
+			t.Errorf("without %v with %v, want both", at(s, "/x/y/z", real1), at(s, "/x/y/z", charA))
+		}
+	})
 
 	// a Dart function records the name that the cut of each write dropped, and a write under a condition is recorded
 	// though the element is there
@@ -268,5 +263,39 @@ func TestCopyNumbersNothingForSeedsAndOrder(t *testing.T) {
 	}
 	if (&state{}).classesOf(answer) == nil {
 		t.Error("without them the elements are numbered")
+	}
+}
+
+// What a copy remembers grows with what it looked at, not with the cells of the destination times the elements of the
+// source.
+func TestCopyOnceAllocation(t *testing.T) {
+	str := &sg.Value{Class: ir.ClassString}
+	src, dst := Root{str, -1}, Root{str, 0}
+	for name, path := range map[string]string{"not cut": "", "cut, many cells": "/u/v"} {
+		t.Run(name, func(t *testing.T) {
+			allocated := func(n int) uint64 {
+				s := &state{eng: &Engine{opts: DefaultOptions()}, fn: &sg.Func{ID: "p.f"}, cells: map[Root]map[string]Set{}}
+				for i := range n {
+					s.add(Loc{src, fmt.Sprintf("/a%d/b", i)}, RealElem("user_input", fmt.Sprintf("site-%d", i)), &why{})
+				}
+				// the answer and the cells of the destination are made by the first copy: the second is what is measured
+				hop := func(f found) *why { return &why{from: &ref{f.Cell, f.Orig}} }
+				s.copyLoc(Loc{src, ""}, Loc{dst, path}, hop)
+				var before, after runtime.MemStats
+				runtime.ReadMemStats(&before)
+				s.copyLoc(Loc{src, ""}, Loc{dst, path}, hop)
+				runtime.ReadMemStats(&after)
+				return after.TotalAlloc - before.TotalAlloc
+			}
+			small, large := allocated(8000), allocated(32000)
+			// four times the cells: about 4 times the bytes when linear, about 16 times when quadratic
+			if large > 7*small+64<<10 {
+				t.Errorf("8000 cells allocate %d bytes, 32000 allocate %d bytes", small, large)
+			}
+			// where no path is cut, nothing is compared and so nothing is remembered
+			if path == "" && large > 1<<20 {
+				t.Errorf("32000 cells that are not compared allocate %d bytes", large)
+			}
+		})
 	}
 }
