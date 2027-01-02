@@ -177,6 +177,8 @@ type state struct {
 	copyOf   map[Loc][]Loc // a cell that holds a copy of a struct -> the cells it was copied from
 	// heldReached: what each cell reaches by heldCopyPointees' walk, until ptrAlias or copyOf changes (heldReach)
 	heldReached map[Loc][]Loc
+	// walked: the answers of typedWalk, by the type and the path
+	walked map[ir.TypeID]map[string]walkAnswer
 	// behindElem: the answers of heldBehindElem, until the tables of the aliases are made again
 	behindElem map[Loc][]Loc
 	locSet     map[*sg.Value]map[Loc]bool
