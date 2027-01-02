@@ -37,7 +37,7 @@ func ifacePointers(v *sg.Value) []*sg.Value {
 // ifaceParams are the parameters of an interface type that the value v may be (Go). The pointer that a caller put in one
 // is not known here: a write to what it refers to is said below the parameter's "/*".
 func (s *state) ifaceParams(v *sg.Value) []*sg.Value {
-	if !s.isGo || v == nil || v.Class != ir.ClassInterface {
+	if !s.traits.boxesValues || v == nil || v.Class != ir.ClassInterface {
 		return nil
 	}
 	return slices.DeleteFunc(collectIfacePointers(v, map[*sg.Value]bool{}, nil), func(p *sg.Value) bool { return p.Kind != sg.KParam })
@@ -99,7 +99,7 @@ func (s *state) boxedStruct(in *sg.Instr) bool {
 
 // ifaceBoxes are the interface values that v may be that were made of a struct (boxedStruct).
 func (s *state) ifaceBoxes(v *sg.Value) []*sg.Value {
-	if !s.isGo || v == nil || v.Class != ir.ClassInterface {
+	if !s.traits.boxesValues || v == nil || v.Class != ir.ClassInterface {
 		return nil
 	}
 	return slices.DeleteFunc(collectIfacePointers(v, map[*sg.Value]bool{}, nil), func(p *sg.Value) bool {
@@ -217,7 +217,7 @@ func locsOf(ls []Loc) map[Loc]bool {
 // ifaceSlots are the cells that the interface value v was loaded out of: a variable through its address, a field, an element,
 // a receive from a channel, the step of a range, or an element that a call returned (returnedSlots).
 func (s *state) ifaceSlots(v *sg.Value) []Loc {
-	if v == nil || v.Class != ir.ClassInterface || v.Kind != sg.KResult || v.Instr == nil || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || s.eng.prog.HasEnv {
+	if v == nil || v.Class != ir.ClassInterface || v.Kind != sg.KResult || v.Instr == nil || !s.traits.copiesValues {
 		return nil
 	}
 	in := v.Instr

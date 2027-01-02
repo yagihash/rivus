@@ -368,6 +368,6 @@ func elementOfParam(path string) bool {
 // that do not happen at run time and summaries several times as large. The write through such a setter is missed. The address of a
 // variable (`b.set(&G)`) is not of this kind.
 func (s *state) sentinelTarget(a AliasOut, t Loc) bool {
-	goAlias := !s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart && a.Kind == OutParam
+	goAlias := s.traits.copiesValues && a.Kind == OutParam
 	return goAlias && t.Root.V != nil && t.Root.V.Kind == sg.KGlobal && strings.HasPrefix(t.Path, "/*")
 }

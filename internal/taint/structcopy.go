@@ -28,7 +28,7 @@ import (
 //     ("<original>/<field>/*"), as a load of the original's field names it: a write there is a write to what the original's
 //     field points to, and for a parameter the summary says that the caller's object is written.
 func (s *state) heldCopyPointees(slot Loc) []Loc {
-	if s.eng.prog.HasEnv || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
+	if !s.traits.copiesStructs {
 		return nil
 	}
 	if len(s.copyOf) == 0 && collapseIdx(slot.Path) == slot.Path {

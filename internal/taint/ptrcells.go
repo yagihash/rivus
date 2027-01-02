@@ -38,16 +38,15 @@ func (s *state) collectPtrStores() {
 	s.capMade, s.capOfCall = nil, nil
 	s.spareAlias, s.elemHeld, s.elemCopies = nil, nil, nil
 	s.heldReached, s.behindElem = nil, nil
-	hasEnv := s.eng.prog.HasEnv
 	s.appendCalls = s.appendCalls[:0]
 	s.heldCalls = s.heldCalls[:0]
 	heldSeed := false
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
-			if !hasEnv && in.Op == ir.OpCall && in.Callee != nil && len(in.Dsts) > 0 && builtinName(in) == "append" && len(in.CallArgs()) > 1 && pointerLike(in.CallArgs()[1]) {
+			if s.traits.typedStores && in.Op == ir.OpCall && in.Callee != nil && len(in.Dsts) > 0 && builtinName(in) == "append" && len(in.CallArgs()) > 1 && pointerLike(in.CallArgs()[1]) {
 				s.appendCalls = append(s.appendCalls, in)
 			}
-			if hasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
+			if s.traits.envPointers {
 				if isHeldElemCall(in) {
 					s.heldCalls = append(s.heldCalls, in)
 				}
@@ -58,24 +57,24 @@ func (s *state) collectPtrStores() {
 			case ir.OpStore:
 				val = in.Args[1]
 				// (Go: a struct takes its pointers into any cell, `*a = *q`; a pointer only into a variable of the function)
-				if !hasEnv && !(s.keepsPointer(val) && (isLocalCell(in.Args[0]) || val.Class == ir.ClassStruct)) {
+				if s.traits.typedStores && !(s.keepsPointer(val) && (isLocalCell(in.Args[0]) || val.Class == ir.ClassStruct)) {
 					continue
 				}
 			case ir.OpFieldStore:
 				val = in.Args[1]
-				if !hasEnv && !s.keepsPointer(val) && !erasedParamStore(in) {
+				if s.traits.typedStores && !s.keepsPointer(val) && !erasedParamStore(in) {
 					continue
 				}
 			case ir.OpIndexStore:
 				// an object put into a list or a map (Dart): the cell holds a copy of it, and what a callee writes through the
 				// element is written to the object as well
 				val = in.Args[2]
-				if hasEnv && (ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || !isMutRef(val) && !isHeldStruct(val) && !isBox(val) && !fromAliasCall(s, val)) || !hasEnv && !s.keepsPointer(val) {
+				if !s.traits.typedStores && (s.traits.refVars || !isMutRef(val) && !isHeldStruct(val) && !isBox(val) && !fromAliasCall(s, val)) || s.traits.typedStores && !s.keepsPointer(val) {
 					continue
 				}
 			case ir.OpCall:
 				// (Go) a send puts the value into an element of the channel (chanelem.go)
-				if hasEnv || !isChanSend(in) || !s.keepsPointer(in.Args[1]) {
+				if !s.traits.typedStores || !isChanSend(in) || !s.keepsPointer(in.Args[1]) {
 					continue
 				}
 				val = in.Args[1]
@@ -104,7 +103,7 @@ func (s *state) collectPtrStores() {
 // keepsPointer reports whether a store of the value (Go) is one that the cell may hold a pointer through: a pointer, an interface
 // value made of one, or a struct that may hold one (the cell holds a copy of it).
 func (s *state) keepsPointer(v *sg.Value) bool {
-	if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
+	if s.traits.refVars {
 		return pointerLike(v)
 	}
 	return pointerLike(v) || v != nil && (v.Class == ir.ClassStruct && s.mayHoldPointer(v) || len(ifacePointers(v)) > 0 || len(s.ifaceParams(v)) > 0 || len(s.ifaceBoxes(v)) > 0)
