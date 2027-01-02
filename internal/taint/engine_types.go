@@ -247,6 +247,9 @@ type Engine struct {
 	// fieldDeclsOnce makes fieldDecls (Engine.allDeclarations).
 	fieldDeclsOnce sync.Once
 	fieldDecls     ir.Declarations
+	// unsafeOnce makes unsafe (Engine.unsafeConversions).
+	unsafeOnce sync.Once
+	unsafe     unsafeConversions
 	// sdkClasses is what the classes of the program that are types of the SDK too may hold (futurefield.go).
 	sdkClasses sdkClasses
 	subtypes   map[string][]string
