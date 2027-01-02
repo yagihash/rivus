@@ -175,8 +175,10 @@ type state struct {
 	copyOf   map[Loc][]Loc // a cell that holds a copy of a struct -> the cells it was copied from
 	// heldReached: what each cell reaches by heldCopyPointees' walk, until ptrAlias or copyOf changes (heldReach)
 	heldReached map[Loc][]Loc
-	locSet      map[*sg.Value]map[Loc]bool
-	locCache    map[*sg.Value][]Loc
+	// behindElem: the answers of heldBehindElem, until the tables of the aliases are made again
+	behindElem map[Loc][]Loc
+	locSet     map[*sg.Value]map[Loc]bool
+	locCache   map[*sg.Value][]Loc
 	// the function values seeded in this function (funccells.go)
 	funcSeeded map[*sg.Value]bool
 	// the closures made in this function, by the function they are (funccells.go)

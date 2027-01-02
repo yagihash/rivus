@@ -533,13 +533,10 @@ func ofParamElement(l Loc) bool {
 	return l.Root.V != nil && l.Root.V.Kind == sg.KParam && strings.Contains(l.Path, "[")
 }
 
-// heldBehindElem are the places that a write at l is also at because l goes through the pointer in a cell of an element
+// findBehindElem are the places that a write at l is also at because l goes through the pointer in a cell of an element
 // (`/ents/[0]/node/*/…`, what a callee says of a write through what it read out of the element): the objects that the function
-// knows were put there (ifaceHeld). Go only.
-func (s *state) heldBehindElem(l Loc) []Loc {
-	if !s.isGo {
-		return nil
-	}
+// knows were put there (ifaceHeld). Go only; asked through heldBehindElem.
+func (s *state) findBehindElem(l Loc) []Loc {
 	var out []Loc
 	for i := 0; i+2 <= len(l.Path); i++ {
 		if l.Path[i:i+2] != "/*" || i+2 < len(l.Path) && l.Path[i+2] != '/' || !strings.Contains(l.Path[:i], "[") {
