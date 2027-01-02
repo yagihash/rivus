@@ -64,6 +64,7 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		aliasValueCells: rules.AliasValueCells(),
 		elementResults:  rules.ElementResults(),
 
+		declared:     declaredFactsOf(p),
 		sharedFields: rules.SharedFields(),
 		namedParts:   writesNamedParts(rules),
 		table:        newRuleTable(rules, st),

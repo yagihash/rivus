@@ -33,3 +33,22 @@ func TestShadowNameIsTheSameInEveryRun(t *testing.T) {
 		}
 	}
 }
+
+// A type defined in a function under the name of a type of its package is another type: its name in the IR is not the
+// one that the list of types has the fields of.
+func TestALocalTypeNamedAsATypeOfThePackageHasItsOwnName(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range extract(t, "./cases/shadowtype").Funcs {
+		for _, l := range f.Locals {
+			if id := string(l.Type); strings.HasPrefix(id, "*example.com/cases/cases/shadowtype.") {
+				name, _, shadowed := strings.Cut(strings.TrimPrefix(id, "*example.com/cases/cases/shadowtype."), "·")
+				got[name+map[bool]string{true: " local", false: ""}[shadowed]] = true
+			}
+		}
+	}
+	for _, want := range []string{"pair", "pair local", "alone"} {
+		if !got[want] {
+			t.Errorf("no local of type %q: %v", want, got)
+		}
+	}
+}

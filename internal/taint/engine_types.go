@@ -245,9 +245,8 @@ type Engine struct {
 	// typeInfoOnce makes typeInfo and subtypes (loadTypes): the types of the program by ID, and the types that extend each.
 	typeInfoOnce sync.Once
 	typeInfo     map[string]*ir.TypeInfo
-	// fieldDeclsOnce makes fieldDecls (Engine.allDeclarations).
-	fieldDeclsOnce sync.Once
-	fieldDecls     ir.Declarations
+	// declared is what the declared types say, and where they do not hold.
+	declared declaredFacts
 	// sdkClasses is what the classes of the program that are types of the SDK too may hold (futurefield.go).
 	sdkClasses sdkClasses
 	subtypes   map[string][]string

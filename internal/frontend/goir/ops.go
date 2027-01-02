@@ -190,9 +190,10 @@ func constOf(k *ssa.Const) *ir.Const {
 func qualify(p *types.Package) string { return p.Path() }
 
 // typeString is the name of a type as the IR writes it. A type defined inside a function whose name is
-// also the name of a type alias of the package is told apart by its place in the scopes (`pkg.Name·N.M`), so the
-// table of aliases (type_aliases) is not applied to it: the two are not the same type. An alias that the table does not
-// list (listedAlias) is written as the type it stands for: nothing else could tell what its name is.
+// also the name of a type of the package is told apart by its place in the scopes (`pkg.Name·N.M`), so what is said of
+// that name (the fields of the list of types, the table of aliases type_aliases) is not applied to it: the two are not the
+// same type. An alias that the table does not list (listedAlias) is written as the type it stands for: nothing else could
+// tell what its name is.
 func typeString(t types.Type) string {
 	if !hasShadow(t, 0) {
 		return types.TypeString(t, qualify)
@@ -200,15 +201,15 @@ func typeString(t types.Type) string {
 	return shadowString(t)
 }
 
-// shadowedBy reports whether n is a type defined in a function, under the name of a type alias that its
+// shadowedBy reports whether n is a type defined in a function, under the name of a type or of a type alias that its
 // package declares.
 func shadowedBy(n *types.Named) bool {
 	obj := n.Obj()
 	if obj == nil || obj.Pkg() == nil || obj.Parent() == nil || obj.Parent() == obj.Pkg().Scope() {
 		return false
 	}
-	o, ok := obj.Pkg().Scope().Lookup(obj.Name()).(*types.TypeName)
-	return ok && o.IsAlias()
+	_, ok := obj.Pkg().Scope().Lookup(obj.Name()).(*types.TypeName)
+	return ok
 }
 
 // listedAlias says whether type_aliases lists the alias: one declared at the top level of its package (or predeclared)
