@@ -501,7 +501,7 @@ func (s *state) methodRowGuards(cc *callCtx, recv *sg.Value, impls []*sg.Func) m
 	if m, ok := s.eng.dispatch.Load(methodRowKey{cc.in}); ok {
 		return m.(map[*sg.Func][]Guard)
 	}
-	out := s.makeDispatchGuards(cc, recv, impls, false)
+	out := s.makeDispatchGuards(cc, recv, "", impls, false)
 	s.eng.dispatch.Store(methodRowKey{cc.in}, out)
 	return out
 }

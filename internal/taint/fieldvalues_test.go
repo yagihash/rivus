@@ -167,6 +167,10 @@ func TestFieldValuesThatAreZeroValues(t *testing.T) {
 		{"zeroInField", "B]", "out", "B"},
 		{"zeroOfParameter", "T]", "out", untold},
 		{"zeroOfParameter[example.com/fieldvalues.B]", "]", "out", "B"},
+		{"typedNils", "P]", "out", "*P"},
+		{"typedNils", "NM]", "out", "NM"},
+		{"typedNils", "NF]", "out", "NF"},
+		{"zeroOfAlias", ".Z", "out", "B"},
 	} {
 		var object *sg.Value
 		for _, b := range l.sg.ByID["example.com/fieldvalues."+c.fn].Blocks {

@@ -46,8 +46,9 @@ func (s *state) valueGuards(ci *sg.Instr) map[string][]Guard {
 }
 
 // dispatchGuards tells, for a call through an interface method on a parameter
-// of this function, which implementation each flow went through: what the
-// callee does with the flow is true only if the value has that type. The caller
+// of this function (or on a value read from a field of one, fieldguards.go),
+// which implementation each flow went through: what the callee does with the
+// flow is true only if the value has that type. The caller
 // of this function knows what it passed, and can leave out the flows through the
 // implementations of other types (the call graph does not tell the callers
 // apart: the implementations of every caller are candidates of the call).
@@ -57,30 +58,36 @@ func (s *state) dispatchGuards(cc *callCtx, fns []*sg.Func) map[*sg.Func][]Guard
 	}
 	recv := cc.recv
 	// (a call on `super` runs what is written there, whatever the class of `this`)
-	if cc.in.Callee.Kind != ir.CalleeDynamic || cc.in.Callee.Super || recv == nil || recv.Kind != sg.KParam || len(fns) < 2 {
+	if cc.in.Callee.Kind != ir.CalleeDynamic || cc.in.Callee.Super || recv == nil || len(fns) < 2 {
+		return nil
+	}
+	param, field, ok := receiverParam(s.fn, recv)
+	if !ok {
 		return nil
 	}
 	if m, ok := s.eng.dispatch.Load(cc.in); ok {
 		return m.(map[*sg.Func][]Guard)
 	}
-	out := s.makeDispatchGuards(cc, recv, fns, true)
+	out := s.makeDispatchGuards(cc, param, field, fns, true)
 	s.eng.dispatch.Store(cc.in, out)
 	return out
 }
 
-// makeDispatchGuards makes the guards of the candidates fns of a call whose receiver recv is a parameter. A method of a
+// makeDispatchGuards makes the guards of the candidates fns of a call whose receiver is the parameter param, or is read
+// from its field (receiverParam). A method of a
 // trait of Rust is not marked as one that has a receiver (needRecv is false for it: its first parameter is the receiver).
-func (s *state) makeDispatchGuards(cc *callCtx, recv *sg.Value, fns []*sg.Func, needRecv bool) map[*sg.Func][]Guard {
+func (s *state) makeDispatchGuards(cc *callCtx, param *sg.Value, field string, fns []*sg.Func, needRecv bool) map[*sg.Func][]Guard {
 	specs := receiverSpecs(fns, needRecv, cc.in.Callee.Inherit)
 	if specs == nil {
 		return nil // a candidate that does not say what it is a method of: no guard
 	}
 	out := make(map[*sg.Func][]Guard, len(fns))
 	for i, fn := range fns {
+		specs[i].field = field
 		out[fn] = []Guard{{
 			Func:     s.eng.funcID(s.fn),
-			Params:   []int{recv.Param},
-			Cond:     "the value of " + recv.Name + " has the type " + specs[i].recv,
+			Params:   []int{param.Param},
+			Cond:     "the value of " + heldName(param.Name, field) + " has the type " + specs[i].recv,
 			Polarity: true,
 			disp:     specs[i],
 			fn:       s.fn,

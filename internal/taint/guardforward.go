@@ -25,7 +25,7 @@ func (s *state) liftDispatch(ci *callInfo, g Guard) (Guard, bool) {
 	}
 	g.Func = s.eng.funcID(ci.fn)
 	g.Params = []int{arg.Param}
-	g.Cond = "the value of " + arg.Name + " has the type " + g.disp.recv
+	g.Cond = "the value of " + heldName(arg.Name, g.disp.field) + " has the type " + g.disp.recv
 	g.fn, g.pos, g.block = ci.fn, ir.Pos{}, -1
 	g.k = g.computeKey()
 	return g, true

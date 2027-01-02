@@ -69,6 +69,7 @@ func TestElemTableMakesOneColumnOfEqualColumns(t *testing.T) {
 		"GuardCall.instr":    func(o *OutElem) { o.Guards[0].Call.instr = &sg.Instr{} },
 		"GuardCall.pos":      func(o *OutElem) { o.Guards[0].Call.pos.Line = 2 },
 		"dispatchSpec.recv":  func(o *OutElem) { o.Guards[0].disp.recv = "V" },
+		"dispatchSpec.field": func(o *OutElem) { o.Guards[0].disp.field = "f" },
 		"dispatchSpec.env":   func(o *OutElem) { o.Guards[0].disp.env = "e" },
 	}
 	for name, change := range differs {
@@ -95,7 +96,7 @@ func TestElemTableComparesEveryField(t *testing.T) {
 		{reflect.TypeFor[OutElem](), []string{"E", "Steps", "Lead", "Guards", "CutNames", "KeepShape", "mark", "Flat"}},
 		{reflect.TypeFor[Guard](), []string{"Func", "Params", "Cond", "Polarity", "Call", "disp", "fn", "pos", "block", "cond", "k"}},
 		{reflect.TypeFor[GuardCall](), []string{"Caller", "Snippet", "Args", "fn", "instr", "pos"}},
-		{reflect.TypeFor[dispatchSpec](), []string{"recv", "all", "heirs", "fnID", "env", "ids"}},
+		{reflect.TypeFor[dispatchSpec](), []string{"recv", "all", "field", "heirs", "fnID", "env", "ids"}},
 	} {
 		var got []string
 		for i := range c.typ.NumField() {
