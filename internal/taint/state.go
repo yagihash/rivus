@@ -262,7 +262,7 @@ type state struct {
 	// guarded is set once any hop of this analysis has been given guards: until then no chain has any, and guardsOfChain
 	// need not walk one
 	guarded    bool
-	guardEpoch int // changes when an element loses the guards recorded for it
+	guardEpoch int // changes when a reason that is there changes what a walk of its chain reads (guards, unguarded, another reason)
 	expandMemo map[Elem][]expanded
 	// payloadEmpty is set while a summary is applied (payloadnote.go): the parameter (+1; 0 is none) whose taint, passed by the call, found
 	// nothing at the path the callee reads below an Option's content.
@@ -580,13 +580,18 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why, alias *aliasHop
 				differ = oo || no || !sameGuards(og, ng)
 			}
 			if differ {
+				// the epoch moves only when what a chain reads changes: a hop that is unguarded, or that holds the
+				// functions of w already, stays as it is however often the element comes again
 				if gs, ok := orHop(old, w); ok {
-					old.mk().guards = gs
-					s.guarded = s.guarded || len(gs) > 0
-				} else {
+					if !sameGuards(old.guards(), gs) {
+						old.mk().guards = gs
+						s.guarded = s.guarded || len(gs) > 0
+						s.guardEpoch++
+					}
+				} else if !old.unguarded() {
 					old.markUnguarded()
+					s.guardEpoch++
 				}
-				s.guardEpoch++
 			}
 			s.writeOverFuncSeed(set, ref{l, e}, old, w, alias)
 		}
