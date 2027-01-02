@@ -2,7 +2,6 @@ package main
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/taint"
@@ -13,10 +12,6 @@ import (
 // and the place of empty_when_received, and so do the signed entries: whatever writes one of those out asks here. What a
 // set says of its own file is written with model.Rules.Written.
 type ruleNames struct{ model.FileNames }
-
-// relaidRowNames are the names of the rows of the files that were layered again (ruleBundles.keepForLater): the number
-// that the second layering knows a file by, not its path.
-var relaidRowNames = ruleNames{model.NewFileNames(strings.NewReplacer("#file", "#user"))}
 
 // checks names the files of the items of already_checked of flows, and orders the items of each flow by those names
 // (model.CompareGuarantees): the order of the numbers is not that of the names among the files that rivus ships.

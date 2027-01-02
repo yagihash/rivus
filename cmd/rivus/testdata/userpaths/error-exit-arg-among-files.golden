@@ -1,0 +1,6 @@
+exit 1
+--- stderr
+rivus: project rules: .rivus/rules/p.yaml
+rivus: warning: +first.yaml: example.com/app/main.Send calls[0]: with has 2 entries but the callback has 1 parameters: the entries after the last parameter are not read
+rivus: errors/exit-arg.yaml:4: `on: return`: the function of net/http/httputil.ReverseProxy.Director takes 1 parameter(s), so there is no arg3
+--- stdout

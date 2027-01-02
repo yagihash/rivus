@@ -1,0 +1,9 @@
+model: example/unused-zz
+language: go
+labels:
+  checks: [{name: example/check.zz, means: "hexadecimal of a fixed length"}]
+entries:
+- extend: os.Getenv
+  add: {value_from: [{label: file.content, at: result}]}
+- extend: os.ReadFile
+  add: {value_from: [{label: file.content, at: result0, already_checked: [{label: example/check.zz, guaranteed_by: "zz: never put on"}]}]}
