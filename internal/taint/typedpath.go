@@ -83,26 +83,26 @@ func (s *state) typedWalk(l Loc) (int, typedEnd) {
 	}
 	// The walk is a function of the type and the path alone, and a summary that is applied asks for the same ones again
 	// and again: each is walked once for each analysis of a function.
-	k := walkKey{typ, l.Path}
-	if w, ok := s.walked[k]; ok {
-		return w.at, w.end
+	paths := s.walked[typ]
+	if w, ok := paths[l.Path]; ok {
+		return int(w.at), w.end
 	}
 	at, end := facts.walk(typ, l.Path)
-	if s.walked == nil {
-		s.walked = map[walkKey]walkAnswer{}
+	if paths == nil {
+		if s.walked == nil {
+			s.walked = map[ir.TypeID]map[string]walkAnswer{}
+		}
+		paths = map[string]walkAnswer{}
+		s.walked[typ] = paths
 	}
-	s.walked[k] = walkAnswer{at, end}
+	paths[l.Path] = walkAnswer{int32(at), end}
 	return at, end
 }
 
-// walkKey and walkAnswer are what declaredFacts.walk takes and gives (state.walked).
-type walkKey struct {
-	typ  ir.TypeID
-	path string
-}
-
+// walkAnswer is what declaredFacts.walk gives (state.walked): the offset in the path, and how it ends. There are
+// hundreds of thousands of them in a large function, so they are kept small.
 type walkAnswer struct {
-	at  int
+	at  int32
 	end typedEnd
 }
 
