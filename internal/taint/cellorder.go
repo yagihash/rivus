@@ -223,7 +223,7 @@ func (s *state) addressStaysIn(v *sg.Value, closuresStore bool) bool {
 // bodilessStaticCall reports whether the instruction is a static call of a function that the program has no body of.
 func (s *state) bodilessStaticCall(u *sg.Instr) bool {
 	c := u.Callee
-	return s.eng.prog.HasEnv && c != nil && c.Kind == ir.CalleeStatic && s.eng.prog.ByID[string(c.Func)] == nil
+	return s.eng.prog.ClosureEnvs(s.fn) && c != nil && c.Kind == ir.CalleeStatic && s.eng.prog.ByID[string(c.Func)] == nil
 }
 
 // noteWrite records that the instruction being transferred writes (or tries to write) the element e at path of the cell of

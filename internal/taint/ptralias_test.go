@@ -8,7 +8,7 @@ import (
 
 // A finding whose path goes through a write via a pointer that rivus approximates by aliasing (ptrAlias) carries the pointer_alias
 // note; a finding in the same program whose path does not, carries none. The program is Go, run with sg.Program.HasEnv
-// on (the closure environments of Rust) and off (Go as it is).
+// on (a Rust closure of the same program captures something) and off: the answer is the same.
 func TestPointerAliasNoteOnlyOnThePathThatUsedTheAlias(t *testing.T) {
 	run := func(hasEnv bool) *Result {
 		prog := loadIR(t, testutil.Testdata(), "./cases/ptralias/...")

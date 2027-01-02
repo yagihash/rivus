@@ -81,7 +81,7 @@ func (s *state) droppedNote(cc *callCtx, fns []*sg.Func) {
 	default:
 		return
 	}
-	if s.eng.prog.HasEnv || s.inDep() {
+	if s.inDep() {
 		return
 	}
 	if k := cc.in.Callee.Kind; k != ir.CalleeStatic && k != ir.CalleeDynamic {

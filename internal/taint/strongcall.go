@@ -61,7 +61,7 @@ func (e *Engine) strongPlacesAt(u *sg.Instr, f *sg.Func) []strongPlace {
 // function that declares another result type (declaresResultAs), for a function with an exception or a defer edge (what it returns is then not what its returns say), for any other result, and where
 // a `kind: param` source names the parameter (what it says of it is held by the result and not by the argument).
 func (e *Engine) selfReturned(fn *sg.Func) int {
-	if e.prog.HasEnv || hasSideExit(fn) {
+	if e.prog.ClosureEnvs(fn) || hasSideExit(fn) {
 		return -1
 	}
 	self := -1
@@ -360,7 +360,7 @@ func (s *state) callKeepsAddress(u *sg.Instr, x *sg.Value) (results []*sg.Value,
 	}
 	// A callee that hands the argument back and keeps it to itself needs no overwrite of its own: what is done with the result is
 	// looked at as with the address (`q := o.add(n); q.v = "k"` writes over o.v).
-	if s.eng.prog.HasEnv || self {
+	if s.eng.prog.ClosureEnvs(s.fn) || self {
 		return results, true
 	}
 	// Outside Rust any other callee that keeps the address but overwrites nothing of it (`func keep(p *T) { _ = p }`) is not where the cell is

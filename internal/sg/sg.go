@@ -290,7 +290,8 @@ type Program struct {
 	EnvClosures map[*Instr]*Func
 	// HasEnv is true when the program has an alloc of a closure's environment (Rust): the language
 	// whose closures hold what they capture in the fields of an environment, and a mutable capture
-	// as a pointer to the variable (ENV-PTR).
+	// as a pointer to the variable (ENV-PTR). It is said of the whole program: how a function is
+	// followed is asked of ClosureEnvs.
 	HasEnv bool
 
 	infos map[infoKey]*InstrInfo // the InstrInfo of the build, shared by the equal ones; nil after it

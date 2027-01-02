@@ -16,7 +16,7 @@ import (
 
 // cutsCaptures reports whether the calls of function values in this function are not given what the closures captured.
 func (s *state) cutsCaptures() bool {
-	return !s.eng.prog.HasEnv && s.fn.Dep && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart && s.eng.inNamedCycle(s.fn)
+	return s.fn.Dep && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart && s.eng.inNamedCycle(s.fn)
 }
 
 // noteCutCapture keeps the closure fn, whose captured values a call did not get although the summary of fn depends on

@@ -35,4 +35,11 @@ func (p *Program) linkEnvClosures() {
 	}
 }
 
+// ClosureEnvs says whether the closures that fn makes and calls hold what they capture in environments: fn is a Rust
+// function of a program that has one (HasEnv). HasEnv alone is true for every function once one Rust closure captures, so
+// the analysis of a function asks here: what is read beside a function never changes how it is followed.
+func (p *Program) ClosureEnvs(fn *Func) bool {
+	return p != nil && p.HasEnv && fn != nil && ir.LangOf(ir.FuncID(fn.ID)) == ir.LangRust
+}
+
 func isClosureID(id string) bool { return ir.IsClosureID(id) }
