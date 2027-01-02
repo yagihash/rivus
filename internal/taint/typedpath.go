@@ -24,11 +24,11 @@ func (s *state) typedPlace(l Loc) Loc {
 	if l.Path == "" || v == nil {
 		return l
 	}
-	unsafe := s.eng.unsafeConversions()
-	if unsafe.fns[s.fn] {
+	facts := &s.eng.declared
+	if facts.unsafeFns[s.fn] {
 		return l
 	}
-	decls, canon := s.eng.allDeclarations(), s.eng.prog.IR.CanonType()
+	decls, canon := facts.decls, facts.canon
 	// pend are the steps that are left to take before a field of base can be read
 	pend, base := peelType(canon.Canon(string(v.Type)))
 	if len(pend) > 0 && pend[0] == "*" {
@@ -37,7 +37,7 @@ func (s *state) typedPlace(l Loc) Loc {
 	// whether base is a struct whose fields are all known
 	isStruct := func() bool {
 		ti := decls[base]
-		return ti != nil && len(ti.Fields) > 0 && !unsafe.types[base]
+		return ti != nil && len(ti.Fields) > 0 && !facts.unsafeTypes[base]
 	}
 	for i := 0; i < len(l.Path); {
 		seg, end := segAt(l.Path, i)
@@ -76,38 +76,44 @@ func (s *state) typedPlace(l Loc) Loc {
 	return l
 }
 
-// unsafeConversions are the functions that convert to or from unsafe.Pointer or uintptr, and the types such a conversion reads
-// as another: what their declared fields say does not hold there. A conversion in a dependency whose body is not read is
-// not seen.
-type unsafeConversions struct {
-	fns   map[*sg.Func]bool
-	types map[string]bool
+// declaredFacts are what the declared types of the program say, and where they do not hold. They are made when the engine
+// is (declaredFactsOf) and not when first asked for: the walk of the copies reads them, and a table that is filled in below
+// it is one more write that the analysis of rivus by itself has to follow through every load.
+type declaredFacts struct {
+	// decls are the types of the program and those of the libraries (ir.Program.LibraryTypes)
+	decls ir.Declarations
+	canon ir.TypeCanon
+	// the functions that convert to or from unsafe.Pointer or uintptr, and the types such a conversion reads as another: what
+	// their declared fields say does not hold there. A conversion in a dependency whose body is not read is not seen.
+	unsafeFns   map[*sg.Func]bool
+	unsafeTypes map[string]bool
 }
 
-func (e *Engine) unsafeConversions() unsafeConversions {
-	e.unsafeOnce.Do(func() {
-		u := unsafeConversions{fns: map[*sg.Func]bool{}, types: map[string]bool{}}
-		canon := e.prog.IR.CanonType()
-		isAddress := func(t string) bool { return strings.Contains(t, "unsafe.Pointer") || t == "uintptr" }
-		for _, fn := range e.prog.Funcs {
-			for _, b := range fn.Blocks {
-				for _, in := range b.Instrs {
-					if in.Op != ir.OpConvert || len(in.Args) == 0 || len(in.Dsts) == 0 {
-						continue
-					}
-					from, to := canon.Canon(string(in.Args[0].Type)), canon.Canon(string(in.Dsts[0].Type))
-					if !isAddress(from) && !isAddress(to) {
-						continue
-					}
-					u.fns[fn] = true
-					for _, t := range []string{from, to} {
-						_, base := peelType(t)
-						u.types[base] = true
-					}
+func declaredFactsOf(p *sg.Program) declaredFacts {
+	d := declaredFacts{unsafeFns: map[*sg.Func]bool{}, unsafeTypes: map[string]bool{}}
+	if p == nil || p.IR == nil {
+		return d
+	}
+	canon := p.IR.CanonType()
+	d.decls, d.canon = p.IR.Declarations(), canon
+	isAddress := func(t string) bool { return strings.Contains(t, "unsafe.Pointer") || t == "uintptr" }
+	for _, fn := range p.Funcs {
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op != ir.OpConvert || len(in.Args) == 0 || len(in.Dsts) == 0 {
+					continue
+				}
+				from, to := canon.Canon(string(in.Args[0].Type)), canon.Canon(string(in.Dsts[0].Type))
+				if !isAddress(from) && !isAddress(to) {
+					continue
+				}
+				d.unsafeFns[fn] = true
+				for _, t := range []string{from, to} {
+					_, base := peelType(t)
+					d.unsafeTypes[base] = true
 				}
 			}
 		}
-		e.unsafe = u
-	})
-	return e.unsafe
+	}
+	return d
 }

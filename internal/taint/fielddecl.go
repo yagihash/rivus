@@ -22,7 +22,7 @@ func (s *state) declaredField(t ir.TypeID, names []string) bool {
 	if e.prog == nil || e.prog.IR == nil || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangGo {
 		return false
 	}
-	decls, canon := e.allDeclarations(), e.prog.IR.CanonType()
+	decls, canon := e.declared.decls, e.declared.canon
 	elems := 0 // the "[]" written since the last name: each takes one container of the type it is written on
 	for _, n := range names {
 		if n == "[]" {
@@ -48,10 +48,4 @@ func containers(steps []string) (n int) {
 		}
 	}
 	return n
-}
-
-// allDeclarations are the types of the program and those of the libraries (ir.Program.LibraryTypes).
-func (e *Engine) allDeclarations() ir.Declarations {
-	e.fieldDeclsOnce.Do(func() { e.fieldDecls = e.prog.IR.Declarations() })
-	return e.fieldDecls
 }
