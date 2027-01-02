@@ -59,18 +59,35 @@ func labelsOf(elems []Elem) string {
 	return strings.Join(slices.Compact(out), " ")
 }
 
+// cutWay is what a parameter's element remembers of a list of rows that a call cuts at one place: of the rows before
+// the cut in the called function, and of those after it in the caller.
+type cutWay struct{ inner, outer []Elem }
+
+func newCutWay() cutWay { return cutWay{[]Elem{ParamElem(0, "")}, []Elem{ParamElem(0, "")}} }
+
+// then is the way with one more row, before the cut or after it.
+func (w cutWay) then(name string, before bool, rules *model.Rules) cutWay {
+	if before {
+		w.inner = sanitize(w.inner, checkOps[name], rules)
+	} else {
+		w.outer = sanitize(w.outer, checkOps[name], rules)
+	}
+	return w
+}
+
+// check is the one pair of the two.
+func (w cutWay) check(rules *model.Rules) checkID {
+	return thenCheck(w.inner[0].checks(), w.outer[0].checks(), rules)
+}
+
 // atCall is the labels a caller sees when the operations are remembered by a parameter's element, the first cut of
 // them in one function and the rest in its caller.
 func atCall(label string, rows []string, cut int, rules *model.Rules) string {
-	inner, outer := []Elem{ParamElem(0, "")}, []Elem{ParamElem(0, "")}
+	w := newCutWay()
 	for i, name := range rows {
-		if i < cut {
-			inner = sanitize(inner, checkOps[name], rules)
-		} else {
-			outer = sanitize(outer, checkOps[name], rules)
-		}
+		w = w.then(name, i < cut, rules)
 	}
-	return labelsOf(applyCheck(thenCheck(inner[0].checks(), outer[0].checks(), rules), RealElem(label, "o"), rules))
+	return labelsOf(applyCheck(w.check(rules), RealElem(label, "o"), rules))
 }
 
 // TestChecksAnswerAsInOneFunction: what a parameter's element remembers gives the same labels as the same sanitizers
@@ -80,16 +97,19 @@ func atCall(label string, rows []string, cut int, rules *model.Rules) string {
 func TestChecksAnswerAsInOneFunction(t *testing.T) {
 	t.Parallel()
 	var rules *model.Rules
-	var walk func(rows, names []string, depth int)
-	walk = func(rows, names []string, depth int) {
-		for _, label := range []string{"input", "other", "file", "unnamed"} {
-			cur := []Elem{RealElem(label, "o")}
-			for _, name := range rows {
-				cur = sanitize(cur, checkOps[name], rules)
-			}
-			want := labelsOf(cur)
-			for cut := 0; cut <= len(rows); cut++ {
-				if got := atCall(label, rows, cut, rules); got != want {
+	labels := []string{"input", "other", "file", "unnamed"}
+	// values are what each label has become by the rows, and ways are the rows cut at each place, from 0 to their
+	// number: a longer list goes on from them, and nothing is done again from the first row.
+	var walk func(rows, names []string, depth int, values [][]Elem, ways []cutWay)
+	walk = func(rows, names []string, depth int, values [][]Elem, ways []cutWay) {
+		checks := make([]checkID, len(ways))
+		for cut, w := range ways {
+			checks[cut] = w.check(rules)
+		}
+		for i, label := range labels {
+			want := labelsOf(values[i])
+			for cut, c := range checks {
+				if got := labelsOf(applyCheck(c, RealElem(label, "o"), rules)); got != want {
 					t.Fatalf("%s %v cut at %d: got %q, want %q", label, rows, cut, got, want)
 				}
 			}
@@ -98,7 +118,16 @@ func TestChecksAnswerAsInOneFunction(t *testing.T) {
 			return
 		}
 		for _, name := range names {
-			walk(append(slices.Clip(rows), name), names, depth)
+			next := make([][]Elem, len(values))
+			for i, v := range values {
+				next[i] = sanitize(v, checkOps[name], rules)
+			}
+			longer := make([]cutWay, 0, len(ways)+1)
+			for _, w := range ways {
+				longer = append(longer, w.then(name, false, rules))
+			}
+			longer = append(longer, ways[len(ways)-1].then(name, true, rules))
+			walk(append(slices.Clip(rows), name), names, depth, next, longer)
 		}
 	}
 	for _, run := range []struct {
@@ -111,7 +140,11 @@ func TestChecksAnswerAsInOneFunction(t *testing.T) {
 		{[]string{"html", "js", "wide"}, 6},
 	} {
 		rules = checkRules(run.names)
-		walk(nil, run.names, run.depth)
+		var values [][]Elem
+		for _, label := range labels {
+			values = append(values, []Elem{RealElem(label, "o")})
+		}
+		walk(nil, run.names, run.depth, values, []cutWay{newCutWay()})
 	}
 }
 
