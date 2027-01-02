@@ -70,6 +70,14 @@ void run() {
   _runCascade();
   _runConditionalMethodValue(true);
   _runBothWays();
+  _positionalF(X(A()));
+  _byPositional();
+  _namedF(X(A()));
+  _byNamed();
+  _fieldF(X(A()));
+  const Service().go();
+  _listedF(X(A()));
+  _byList();
 }
 
 // --- decided: every call passes an object that holds A
@@ -312,6 +320,46 @@ void _conditionalMethodValueF(void Function(String) w) {
 void _runConditionalMethodValue(bool c) {
   final a = X(A()), b = X(B());
   _conditionalMethodValueF(c ? a.out.put : b.out.put);
+}
+
+// --- kept: a default value names the function, which whoever reads the parameter calls
+
+void _positionalF(X x) {
+  x.out.put(source());
+}
+
+void _byPositional([void Function(X) f = _positionalF]) {
+  f(X(B()));
+}
+
+void _namedF(X x) {
+  x.out.put(source());
+}
+
+void _byNamed({void Function(X) f = _namedF}) {
+  f(X(B()));
+}
+
+void _fieldF(X x) {
+  x.out.put(source());
+}
+
+class Service {
+  final void Function(X) load;
+  const Service({this.load = _fieldF});
+  void go() {
+    load(X(B()));
+  }
+}
+
+void _listedF(X x) {
+  x.out.put(source());
+}
+
+void _byList([List<void Function(X)> fs = const [_listedF]]) {
+  for (final f in fs) {
+    f(X(B()));
+  }
 }
 
 // --- two ways to one place: the one through the field, and one that does not go through it

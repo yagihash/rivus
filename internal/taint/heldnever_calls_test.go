@@ -3,6 +3,7 @@ package taint
 import (
 	"testing"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -42,6 +43,42 @@ func TestSeenCalls(t *testing.T) {
 			p.c.callers[p.fn] = []*sg.Instr{{IR: p.call}}
 			c.change(&p)
 			if _, seen := p.units.seenCalls(p.c, p.fn); seen != c.seen {
+				t.Errorf("seen = %v, want %v", seen, c.seen)
+			}
+		})
+	}
+}
+
+// A call may be in code that is not in the analysis, and then no function has all its calls seen.
+func TestSeenCallsWithCodeNotRead(t *testing.T) {
+	fn := &sg.Func{ID: "lib/a.go:f"}
+	fn.Pos.File = "lib/a.go"
+	other := &sg.Func{ID: "other/b.go:g", Blocks: []*sg.Block{{Instrs: []*sg.Instr{{Op: ir.OpUnsupported}}}}}
+	other.Pos.File = "other/b.go"
+	for _, c := range []struct {
+		name     string
+		funcs    []*sg.Func
+		ir       *ir.Program
+		exported bool
+		seen     bool
+	}{
+		{name: "all is read", seen: true},
+		{name: "a function of the program left out", ir: &ir.Program{FnSkipped: []ir.FnSkipped{{Func: "lib/a.go:h"}}}},
+		{name: "a function of a dependency left out", ir: &ir.Program{FnSkipped: []ir.FnSkipped{{Dependency: true}}}, seen: true},
+		{name: "a package not read", ir: &ir.Program{LoadErrors: []ir.LoadError{{Unread: true}}}},
+		{name: "an error that leaves nothing out", ir: &ir.Program{LoadErrors: []ir.LoadError{{}}}, seen: true},
+		{name: "an unread instruction elsewhere", funcs: []*sg.Func{other}, seen: true},
+		{name: "an unread instruction elsewhere, and an exported function", funcs: []*sg.Func{other}, exported: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if c.ir == nil {
+				c.ir = &ir.Program{}
+			}
+			units := newHeldUnits(&sg.Program{Funcs: c.funcs, IR: c.ir})
+			units.starts["lib"] = true
+			fn.Exported = c.exported
+			consts := &fieldConsts{callers: map[*sg.Func][]*sg.Instr{fn: nil}, external: map[*sg.Func]bool{}}
+			if _, seen := units.seenCalls(consts, fn); seen != c.seen {
 				t.Errorf("seen = %v, want %v", seen, c.seen)
 			}
 		})

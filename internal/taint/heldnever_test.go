@@ -28,6 +28,12 @@ func TestFindingOfNoCallIsLeftOutInDart(t *testing.T) {
 		"_literalC", "_constructorC", "_twoCallsC", "_climbC", "_funcFieldC", "_emit", "_givenC",
 		"_oneOfTwoF", "_replacedF", "_recursionSwapF", "_recursionF", "_recursionNewF", "libraryF", "_funcValueF",
 		"_dynamicF", "redirectedF", "methodF", "_deadRecursionF", "_closureCaptureF", "_forwardedF", "_cascadeF",
-		"_conditionalMethodValueF", "_bothWaysF",
+		"_conditionalMethodValueF", "_bothWaysF", "_positionalF", "_namedF", "_fieldF", "_listedF",
 	})
+}
+
+// testdata/ir/dart_heldskip.jsonl is the IR of testdata/dart/cases/heldskip made with RIVUS_DART_FAIL_IN=_brokenCaller:
+// the caller that passes B is left out.
+func TestFindingWithACallerLeftOutIsKeptInDart(t *testing.T) {
+	checkReceivers(t, runDartCase(t, "heldskip"), []string{"_skippedF"})
 }

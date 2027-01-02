@@ -19,7 +19,9 @@ import (
 //   - a function used as a value, a closure, an entry, and what a framework or the SDK calls are called by code that
 //     passes what it likes (fieldConsts.external);
 //   - an exported function of a package with no main may be called by the user of the library;
-//   - a dependency's body is read only in part, and so may be a package with an instruction that is not read.
+//   - a dependency's body is read only in part;
+//   - what is not read may hold a call: a package with an instruction that is not read (and, for an exported function,
+//     any such package), and any function or file of the program that is left out.
 //
 // A call that is deferred or started as a goroutine is not decided either. As for the constants of the fields
 // (fieldconsts.go), what calls by a symbol from outside the language (//go:linkname, cgo) is not seen.
@@ -28,6 +30,9 @@ import (
 type heldUnits struct {
 	// starts are the units that have a main, and unread those with an instruction that is not read.
 	starts, unread map[string]bool
+	// missing says that code of the program is not in the analysis (a function or a package that was left out, a file
+	// read from a broken tree). Its calls are nowhere, and what it calls is not told.
+	missing bool
 }
 
 func unitOf(f *sg.Func) string {
@@ -40,6 +45,12 @@ func unitOf(f *sg.Func) string {
 
 func newHeldUnits(p *sg.Program) *heldUnits {
 	u := &heldUnits{starts: map[string]bool{}, unread: map[string]bool{}}
+	for _, e := range p.IR.LoadErrors {
+		u.missing = u.missing || e.Unread
+	}
+	for _, f := range p.IR.FnSkipped {
+		u.missing = u.missing || !f.Dependency
+	}
 	for _, f := range p.Funcs {
 		if f.Entry && startsProgram(f) {
 			u.starts[unitOf(f)] = true
@@ -58,11 +69,11 @@ func newHeldUnits(p *sg.Program) *heldUnits {
 // seenCalls are the calls of fn, when they are all the calls there can be and each is one that is made where it is
 // written.
 func (u *heldUnits) seenCalls(c *fieldConsts, fn *sg.Func) ([]*sg.Instr, bool) {
-	if !decidesByFields(fn) || fn.Recv || fn.Dep || c.external[fn] {
+	if u.missing || !decidesByFields(fn) || fn.Recv || fn.Dep || c.external[fn] {
 		return nil, false
 	}
 	unit := unitOf(fn)
-	if u.unread[unit] || fn.Exported && !u.starts[unit] {
+	if u.unread[unit] || fn.Exported && (!u.starts[unit] || len(u.unread) > 0) {
 		return nil, false
 	}
 	for _, in := range c.callers[fn] {
