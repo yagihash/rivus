@@ -571,7 +571,7 @@ func (s *state) splitBase(v *sg.Value, seen map[*sg.Value]bool, deep bool) (via,
 
 func (s *state) addSplit(m map[Loc]bool, ls []Loc) {
 	for _, l := range ls {
-		l.Path, _ = s.trunc(l.Path, s.eng.opts.K)
+		l.Path, _ = s.trunc(l.Root, l.Path, s.eng.opts.K)
 		m[l] = true
 	}
 }
@@ -776,7 +776,7 @@ func (s *state) copySlotAliases(src Loc, dsts func() []Loc, steps *int, limit ti
 		}
 		for _, d := range dsts() {
 			nk := Loc{Root: d.Root}
-			nk.Path, _ = s.trunc(d.Path+slot.Path[len(src.Path):], s.k()+1)
+			nk.Path, _ = s.trunc(d.Root, d.Path+slot.Path[len(src.Path):], s.k()+1)
 			for t := range ts {
 				if *steps++; *steps%aliasCheckEvery == 0 && s.after(limit) {
 					return grew, false

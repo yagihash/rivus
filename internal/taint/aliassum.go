@@ -785,7 +785,7 @@ func (s *state) throughPointers(ls []Loc) []Loc {
 				continue
 			}
 			for _, t := range s.pointees([]Loc{{out[n].Root, p[:i]}}) {
-				path, _ := s.trunc(t.Path+p[i+2:], s.k())
+				path, _ := s.trunc(t.Root, t.Path+p[i+2:], s.k())
 				if next := (Loc{t.Root, path}); !seen[next] {
 					seen[next] = true
 					out = append(out, next)
