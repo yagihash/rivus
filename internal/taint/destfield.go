@@ -152,9 +152,22 @@ func (s *state) fieldDests(cc *callCtx, to model.Selector, v *sg.Value, locs []L
 			fmt.Sprintf("the model of %s names the field %s, %s: the flow writes the value whole", cc.sym, strings.Join(names, "."), why), cc.sym)
 	}
 	var out []Loc
-	for _, p := range paths {
-		for _, l := range locs {
-			out = append(out, Loc{l.Root, l.Path + p}) // p starts with "/"
+	for _, l := range locs {
+		// Where the type is not listed, paths are guesses of where the field is (unlistedSteps). One that the declared types
+		// rule out is left unwritten when they hold another: no read has its path, and written it would be in the one cell of
+		// the parts that the value does not have (typedCell), with the other fields written so.
+		at := len(out)
+		var ruledOut []Loc
+		for _, p := range paths {
+			d := Loc{l.Root, l.Path + p} // p starts with "/"
+			if _, end := s.typedWalk(d); end.ruledOut() {
+				ruledOut = append(ruledOut, d)
+				continue
+			}
+			out = append(out, d)
+		}
+		if len(out) == at {
+			out = append(out, ruledOut...)
 		}
 	}
 	return out, nil

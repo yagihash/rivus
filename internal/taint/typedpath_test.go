@@ -1,7 +1,10 @@
 package taint
 
 import (
+	"path/filepath"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/testutil"
 )
 
 // Flows that are found below a type that holds itself, and below a local type named as a type of the package
@@ -35,6 +38,25 @@ func F(n *N, v N, list []*N, g G[int], i I, a any, l L, r *Raw, s string) {}
 func Casts(p *Read, n *N) *Raw { return (*Raw)(unsafe.Pointer(p)) }
 
 func Reads(r *Read, n *N) {}
+
+type T struct {
+	NP  NP
+	MS  MS
+	S   Str
+	PA  *[2]N
+	PS  *[]N
+	B   []byte
+	Num int
+	Str string
+}
+
+type NP *N
+type MS map[string]N
+type Str string
+
+func H(t *T) {}
+
+func TP[X interface{ *N }](x X) {}
 `
 
 // typedPlace cuts a path before the first step that the declared types rule out, and leaves it where they do not tell.
@@ -63,17 +85,48 @@ func TestTypedPlace(t *testing.T) {
 		{"zz.F", 0, "/Next/Next", "/Next"},
 		{"zz.F", 0, "/Kids/*/A", "/Kids/*"},
 		{"zz.F", 2, "/A", ""},
-		// the types do not tell: an interface, any, a named container, a generic type, a captured value
+		// a named slice, pointer and map are walked as what they name
+		{"zz.F", 0, "/L/[]/A", "/L/[]/A"},
+		{"zz.F", 0, "/L/Nope", "/L"},
+		{"zz.F", 6, "/[]/Next/*/A", "/[]/Next/*/A"},
+		{"zz.F", 6, "/Nope", ""},
+		{"zz.H", 0, "/NP/*/A", "/NP/*/A"},
+		{"zz.H", 0, "/NP/A", "/NP"},
+		{"zz.H", 0, "/MS/[]/A", "/MS/[]/A"},
+		{"zz.H", 0, "/MS/[]/Nope", "/MS/[]"},
+		{"zz.H", 0, "/MS/A", "/MS"},
+		// the step of a map's key, which a struct, a pointer and a basic value do not have
+		{"zz.F", 0, "/M/*/[k]", "/M/*/[k]"},
+		{"zz.H", 0, "/MS/[k]", "/MS/[k]"},
+		{"zz.F", 0, "/Next/*/[k]", "/Next/*"},
+		{"zz.H", 0, "/Num/[k]", "/Num"},
+		// an element right below a pointer is one of the array it points to; a pointer to a slice or to a struct has none
+		{"zz.H", 0, "/PS/[]/A", "/PS"},
+		{"zz.H", 0, "/PS/*/[]/A", "/PS/*/[]/A"},
+		{"zz.H", 0, "/PA/[]/A", "/PA/[]/A"},
+		{"zz.H", 0, "/PA/*/[1]/A", "/PA/*/[1]/A"},
+		{"zz.F", 0, "/Next/[]", "/Next"},
+		{"zz.F", 0, "/Arr/*", "/Arr"},
+		// a basic value has nothing below, but for the bytes of a string; a tag of the kind is no step
+		{"zz.H", 0, "/Num/Nope", "/Num"},
+		{"zz.H", 0, "/Num/*", "/Num"},
+		{"zz.H", 0, "/Num/[]", "/Num"},
+		{"zz.H", 0, "/S/Nope", "/S"},
+		{"zz.H", 0, "/Str/[]", "/Str/[]"},
+		{"zz.H", 0, "/Str/[]/[]", "/Str/[]"},
+		{"zz.H", 0, "/B/[]/Nope", "/B/[]"},
+		{"zz.F", 8, "/*/Nope", ""},
+		{"zz.F", 0, "/Next/*/[=t:i:1]/A", "/Next/*/[=t:i:1]/A"},
+		{"zz.F", 0, "/Next/*/[=t:i:1]/Nope", "/Next/*/[=t:i:1]"},
+		// the types do not tell: an interface, any, a generic type, a type parameter, a captured value
 		{"zz.F", 0, "/I/*/*/A", "/I/*/*/A"},
 		{"zz.F", 0, "/Any/Nope/*/*", "/Any/Nope/*/*"},
-		{"zz.F", 0, "/L/Nope", "/L/Nope"},
 		{"zz.F", 0, "/G/Nope/*/*", "/G/Nope/*/*"},
 		{"zz.F", 0, "/cap:x:0/*/*", "/cap:x:0/*/*"},
 		{"zz.F", 3, "/Nope", "/Nope"},
 		{"zz.F", 4, "/*/Nope", "/*/Nope"},
 		{"zz.F", 5, "/*/Nope", "/*/Nope"},
-		{"zz.F", 6, "/Nope", "/Nope"},
-		{"zz.F", 8, "/*/Nope", "/*/Nope"},
+		{"zz.TP", 0, "/Nope/[]", "/Nope/[]"},
 		// a function that converts to or from unsafe.Pointer, and the types of such a conversion elsewhere
 		{"zz.Casts", 1, "/Nope", "/Nope"},
 		{"zz.F", 7, "/Nope", "/Nope"},
@@ -110,4 +163,16 @@ func TestHeldReachAsksAboutThePlaceTheTypesAllow(t *testing.T) {
 		return
 	}
 	t.Fatal("no function F")
+}
+
+// Flows through values that hold themselves and through containers under a name, and their fields that stay clean
+// (testdata/go/cases/typedpart).
+func TestPartsTheTypesLackKeepFlows(t *testing.T) { checkCase(t, "typedpart") }
+
+// A model may keep what an object is given in elements or keys that its declared type does not have: what is put where the
+// type is told is found where it is not, and the other way round (testdata/go/cases/typedmodel).
+func TestTheTwoNamesOfAPartTheTypesLackMeet(t *testing.T) {
+	dir := filepath.Join(testutil.Testdata(), "cases", "typedmodel")
+	checkCaseRules(t, "typedmodel", testutil.Layered(t, nil, filepath.Join(testutil.Testdata(), "rules.yaml"),
+		filepath.Join(testutil.Testdata(), "rules.rules.yaml"), filepath.Join(dir, "rows.yaml")))
 }

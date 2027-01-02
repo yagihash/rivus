@@ -33,7 +33,7 @@ func TestWalksOfTheAliasesStopAtALimit(t *testing.T) {
 	if err := rules.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	const passAt = 200_000 // steps of the walk of the copies, far into main
+	const passAt = 150_000 // steps of the walk of the copies, far into main
 
 	t.Cleanup(func() { testClock.Store(nil) })
 	for _, c := range []struct{ name, note string }{

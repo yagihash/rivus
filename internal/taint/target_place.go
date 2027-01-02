@@ -17,7 +17,8 @@ type place struct {
 }
 
 func (s *state) placeOf(l Loc) place {
-	// a place below a slice that may start later than its array is any element (elemidx.go)
+	// a place below a slice that may start later than its array is any element (elemidx.go), and a part that the declared
+	// types do not have is not a place of its own (typedCell)
 	var cut cutPath
 	cut, l.Path = s.cutOf(l.Root, l.Path)
 	return place{loc: Loc{l.Root, cut.path}, norm: l.Path, trunc: cut.trunc, numeric: s.numericLoc(l)}

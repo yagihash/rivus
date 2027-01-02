@@ -413,6 +413,14 @@ func (s *state) freeElemSegs() int {
 // (the pipeline of the programs of rivus-bench) is found only through the cut cell, and is lost when the path is kept
 // (match_caveat falls to uncertain_miss).
 func (s *state) trunc(root Root, p string, k int) (string, bool) {
+	if i := unknownPartAt(p); i >= 0 {
+		// the part that the types do not have is one step below the value, whatever is written after it, and does not count
+		if q, cut := s.trunc(root, p[:i], k); cut {
+			return q, true
+		}
+		end := i + len("/"+unknownPart)
+		return p[:end], end < len(p)
+	}
 	if s.dartDeep() && !strings.Contains(p, "/cap:") {
 		return dartTrunc(p, k+1, maxElemSegs)
 	}
