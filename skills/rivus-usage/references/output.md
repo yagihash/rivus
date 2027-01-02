@@ -118,6 +118,7 @@ The list of kinds (in the order of the table `internal/taint/kinds.go` in the co
 | `unmodeled_library_call` | rivus | A library call has no model, so how taint passes through it is not known. |
 | `dependency_body_unread` | rivus | Among the candidates of a call of an interface that has a model there was a dependency function whose body was not read. |
 | `project_body_unread` | rivus | The extractor could not read the body of a function of the project. |
+| `overwrite_unresolved` | rivus | A copy of what a parameter points to was written back there (`b := *a; …; *a = b`) before this read, and whether the copy had written the part that is read is not told: what the caller held there may be gone. |
 | `model_approximation` | rivus | The flow model declares itself an approximation. |
 | `context_dependent_sanitizer` | target | The value passed an escaping function, and whether it is harmless depends on the output context (body, attribute value, URL, script, style sheet). It may be dangerous in this context. |
 | `numeric_stop` | rivus | The data of the source became a number or a bool, and it is not followed from there (the default). |

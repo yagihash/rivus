@@ -319,13 +319,12 @@ func (s *state) strongCallee(u *sg.Instr) *sg.Func {
 // selfArg is the argument that the result of the call is, whatever the call does: the callee returns that parameter and nothing
 // else (selfReturned), and no model or rule says anything else of the call. Nil where it may be something else.
 func (s *state) selfArg(u *sg.Instr) *sg.Value {
-	f := s.strongCallee(u)
+	f := s.bodyOnlyCallee(s.fn, u)
 	if f == nil || len(u.Dsts) != 1 {
 		return nil
 	}
 	j := s.eng.selfReturned(f)
-	if j < 0 || s.eng.rules.HasModel(s.callOf(u).sym) ||
-		len(s.eng.sites.ByIRInstr[sites.IRInstr{Func: s.fn.IR.ID, Block: u.IRBlock, Instr: u.IRIndex}]) > 0 {
+	if j < 0 {
 		return nil
 	}
 	return u.Args[j]
