@@ -421,7 +421,11 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			if i == 0 {
 				taken = all.labels
 			}
-			refuse := !slices.Equal(taken, all.labels)
+			if !slices.Equal(taken, all.labels) {
+				lw.no(x.from.Ref, "used_as", fmt.Sprintf("rule %q takes different sources at two uses of %s that have different conditions", id.id, function))
+				break
+			}
+			refuse := false
 			for _, p := range places {
 				// every argument takes the sources of `args` and its own; else each place takes the same ones. The receiver is
 				// no argument: `args` gives it nothing.

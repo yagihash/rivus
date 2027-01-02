@@ -70,3 +70,33 @@ func TestSettle(t *testing.T) {
 		}
 	}
 }
+
+// Sinks that read parts of one operand read the same places only where the part is the same, or the other one reads the
+// operand whole.
+func TestSettleComparesParts(t *testing.T) {
+	zero := 0
+	part := func(field string) model.Sink {
+		return model.Sink{Category: "xss", Args: model.NoArgs(), Parts: []model.SinkPart{{Arg: &zero, Field: field}}}
+	}
+	whole := model.Sink{Category: "xss", Args: []int{0}}
+	recv := model.Sink{Category: "xss", Args: model.NoArgs(), Recv: true}
+	recvPart := model.Sink{Category: "xss", Args: model.NoArgs(), Parts: []model.SinkPart{{Recv: true, Field: "A"}}}
+	for _, tc := range []struct {
+		name       string
+		left, gone model.Sink
+		counted    int
+	}{
+		{"another part", part("B"), part("A"), 1},
+		{"the same part", part("A"), part("A"), 0},
+		{"the whole over a part", whole, part("A"), 0},
+		{"a part under the whole", part("A"), whole, 1},
+		{"the whole receiver over a part", recv, recvPart, 0},
+		{"a part of the receiver under the whole", recvPart, recv, 1},
+	} {
+		e := &entryEnv{}
+		e.settle(&ir.Func{ID: "a.F"}, &IRRef{}, ir.Instr{}, CallShape{N: 2, HasRecv: true}, []model.Sink{tc.left}, []suppressedSink{{tc.gone, "arg_value"}})
+		if got := len(e.suppressedCounts()); got != tc.counted {
+			t.Errorf("%s: %d rows of suppressed, want %d", tc.name, got, tc.counted)
+		}
+	}
+}

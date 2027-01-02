@@ -98,7 +98,7 @@ func TestUsesWithDifferentFactsTakeTheSameSources(t *testing.T) {
 		"  - {pair: other, value_from: {any_except: [store.read]}, used_as: [{label: file.path}]}\n",
 		"bundled-a.yaml", head + "entries:\n- function: a.F\n  used_as: [{label: sql.statement, at: arg0, " + notJSON + "}, {label: file.path, at: arg0, " + notPlain + "}]\n"}
 	_, err := layered(t, c, Options{}).RuleSet(c.id("bundled-a.yaml"))
-	if err == nil || !strings.Contains(err.Error(), "takes different sources") {
+	if err == nil || !strings.Contains(err.Error(), "takes different sources at two uses of a.F that have different conditions") {
 		t.Errorf("error = %v", err)
 	}
 }

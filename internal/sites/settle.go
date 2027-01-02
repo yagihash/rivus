@@ -1,6 +1,7 @@
 package sites
 
 import (
+	"reflect"
 	"slices"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -35,23 +36,43 @@ func (e *entryEnv) settle(fn *ir.Func, at *IRRef, in ir.Instr, call CallShape, o
 	}
 }
 
-// readBy says whether the sinks of the category of s among others read every operand of the call that s reads. It is
-// false for a sink that reads no operand here (one of variadic elements only, which are not told apart here).
+// readBy says whether the sinks of the category of s among others read every place of the call that s reads: an operand
+// that s reads whole they read whole, and a part of one they read whole or that same part. It is false for a sink that
+// reads no operand here, and for one of variadic elements that none of the others names in the same way.
 func readBy(call CallShape, s model.Sink, others []model.Sink) bool {
 	others = slices.DeleteFunc(slices.Clone(others), func(o model.Sink) bool { return o.Category != s.Category })
-	if len(others) == 0 {
+	if !s.Varargs.Empty() && !slices.ContainsFunc(others, func(o model.Sink) bool { return reflect.DeepEqual(o.Varargs, s.Varargs) }) {
 		return false
 	}
-	read := false
-	for p := range call.N {
-		o := Operand{call, p}
-		if !o.spokenBy([]model.Sink{s}) {
-			continue
-		}
-		if !o.spokenBy(others) {
+	own := []model.Sink{s}
+	whole, parts := wholeOperands(own, call), SinkPartsAt(own, call)
+	theirs, theirParts := wholeOperands(others, call), SinkPartsAt(others, call)
+	for _, p := range whole {
+		if !slices.Contains(theirs, p) {
 			return false
 		}
-		read = true
 	}
-	return read
+	for _, p := range parts {
+		// the receiver is the first operand
+		at := 0
+		if !p.Recv && p.Arg != nil {
+			at = *p.Arg
+		}
+		same := func(o model.SinkPart) bool {
+			return o.Recv == p.Recv && o.Field == p.Field && (p.Recv || o.Arg != nil && p.Arg != nil && *o.Arg == *p.Arg)
+		}
+		if !slices.Contains(theirs, at) && !slices.ContainsFunc(theirParts, same) {
+			return false
+		}
+	}
+	return len(others) > 0 && len(whole)+len(parts) > 0
+}
+
+// wholeOperands are the operands of the call that the sinks read whole, the receiver among them.
+func wholeOperands(sinks []model.Sink, call CallShape) []int {
+	out := SinkArgOperands(sinks, call)
+	if call.HasRecv && slices.ContainsFunc(sinks, func(s model.Sink) bool { return s.WholeRecv() }) {
+		out = append(out, 0)
+	}
+	return out
 }
