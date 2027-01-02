@@ -332,6 +332,14 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	if testing.Short() && os.Getenv("RIVUS_SELF_ANALYSIS") == "" {
 		t.Skip("rivus analysed by rivus: run on main, in the weekly CI and in the CI of a pull request that moves the amount of summary (RIVUS_SELF_ANALYSIS=1)")
 	}
+	// beside the stats, what each function adds to them: self-check.sh lists the functions that grew
+	stats := os.Getenv("RIVUS_SELF_STATS_OUT")
+	if stats != "" {
+		if err := os.MkdirAll(filepath.Dir(stats), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(funcSizesEnv, filepath.Join(filepath.Dir(stats), "self-funcs.json"))
+	}
 	start := time.Now()
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
@@ -356,7 +364,7 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	// functions is logged so that summary_elems per function (the work for each function, apart from the amount of code) can be compared
 	t.Logf("finished: passes=%v summary_elems=%v functions=%v", rep.Stats["passes"], rep.Stats["summary_elems"], rep.Stats["functions"])
 	// RIVUS_SELF_STATS_OUT: where CI takes the numbers from (scripts/ci/self-check.sh reads this file; main keeps it as an artifact for the pull requests' base)
-	if path := os.Getenv("RIVUS_SELF_STATS_OUT"); path != "" {
+	if path := stats; path != "" {
 		// the functions that the work limit cut: all of them (summary.functions_cut lists only the first ten)
 		var cut []string
 		for _, c := range report.CutFunctionsOf(rep.Uncertainties) {
@@ -385,9 +393,6 @@ func TestSelfAnalysisConverges(t *testing.T) {
 			// the entries of the report's uncertainties, in all and of each kind
 			"uncertainties": len(rep.Uncertainties), "uncertainty_kinds": kinds,
 		})
-		if err == nil {
-			err = os.MkdirAll(filepath.Dir(path), 0o755)
-		}
 		if err == nil {
 			err = os.WriteFile(path, append(b, '\n'), 0o644)
 		}
