@@ -25,14 +25,13 @@ import (
 //     struct) is written at the pointee as well (mirror, used by applySummary).
 //
 // The slot's copy stays: the reads of the content still find what was written to the variable (the
-// stores are applied again as the variable changes). Only for a program that has closure environments
-// (sg.Program.HasEnv: Rust). A struct that is stored whole into another cell (the environment into the
+// stores are applied again as the variable changes). Only for a function that has closure environments
+// (sg.Program.ClosureEnvs: Rust). A struct that is stored whole into another cell (the environment into the
 // variable of the closure) takes its slots with it, and a write through a pointer in the copy is a write
 // through the pointer in the original (copyOf: `mut f: impl FnMut()` is copied into a slot of the helper,
 // and the closure that the helper calls writes into the slot).
 
-// collectPtrStores lists the stores that make ptrAlias. Nothing for a program that has no closure
-// environment.
+// collectPtrStores lists the stores that make ptrAlias.
 func (s *state) collectPtrStores() {
 	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias, s.sibCells = s.ptrStores[:0], s.valStores[:0], nil, nil, nil, nil
 	s.capMade, s.capOfCall = nil, nil
@@ -110,7 +109,7 @@ func (s *state) keepsPointer(v *sg.Value) bool {
 }
 
 // isLocalCell reports whether the address is a variable of the function that the closures capture (an Alloc). Go has no
-// closure environment (HasEnv is false), but it keeps a variable that a closure captures in such a cell, and a parameter
+// closure environment (ClosureEnvs is false), but it keeps a variable that a closure captures in such a cell, and a parameter
 // that is captured is stored into one (`o` of `func (o *T) f()`): without this, what is written through the pointer that
 // is loaded from the cell is written to the copy in the cell, and the summary does not say that the parameter was written
 // (no finding, and no uncertainty).

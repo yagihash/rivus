@@ -444,7 +444,7 @@ func (s *state) trunc(root Root, p string, k int) (string, bool) {
 // that is, for the payload of any Option, and the iter_mut pair above is one example of it.
 // An explicit -k is taken as it is.
 func (s *state) optionPayloadFree(p string) bool {
-	return strings.HasPrefix(p, "/Some.0/") && s.fn != nil && s.eng.prog.HasEnv && !s.eng.opts.KGiven && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart
+	return strings.HasPrefix(p, "/Some.0/") && s.eng.prog.ClosureEnvs(s.fn) && !s.eng.opts.KGiven
 }
 
 // dartDeep says whether the paths of this function get the depth of dartTrunc: it is a function of the project in

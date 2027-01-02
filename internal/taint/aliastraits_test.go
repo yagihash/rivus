@@ -6,7 +6,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// The properties are decided by the language of the function and by HasEnv, which is a mark of the whole program.
+// The properties are decided by the language of the function. HasEnv, a mark of the whole program, changes Rust's alone.
 func TestAliasTraitsOf(t *testing.T) {
 	const goFn, dartFn, rustFn = "example.com/p.f", "package:p/p.dart#f", "p::f"
 	for _, c := range []struct {
@@ -15,9 +15,9 @@ func TestAliasTraitsOf(t *testing.T) {
 		want aliasTraits
 	}{
 		{goFn, false, aliasTraits{copiesValues: true, copiesStructs: true, boxesValues: true, typedStores: true}},
-		{goFn, true, aliasTraits{envPointers: true, boxesValues: true, derefBodies: true}},
+		{goFn, true, aliasTraits{copiesValues: true, copiesStructs: true, boxesValues: true, typedStores: true}},
 		{dartFn, false, aliasTraits{refVars: true, typedStores: true}},
-		{dartFn, true, aliasTraits{refVars: true, derefBodies: true}},
+		{dartFn, true, aliasTraits{refVars: true, typedStores: true}},
 		{rustFn, false, aliasTraits{copiesValues: true, typedStores: true}},
 		{rustFn, true, aliasTraits{envPointers: true, derefBodies: true}},
 	} {
