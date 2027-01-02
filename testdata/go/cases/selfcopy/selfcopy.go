@@ -499,3 +499,19 @@ func BySecond() {
 	c.Name = lib.Source() // @source(second)
 	bySecond(c)
 }
+
+// a later store puts the old value back: the one just before the read decides
+func oldBack(a *Conf) {
+	old := *a
+	b := *a
+	b.Name = "ok"
+	*a = b
+	*a = old
+	lib.Sink(a.Name) // @sink(old)
+}
+
+func OldBack() {
+	c := newConf()
+	c.Name = lib.Source() // @source(old)
+	oldBack(c)
+}
