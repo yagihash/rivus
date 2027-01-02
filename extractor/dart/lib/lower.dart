@@ -79,6 +79,8 @@ class FnLower {
   // closure again (their arguments are what the closure captures, known when the body is lowered)
   Object? selfKey;
   String? selfFunc;
+  // the `late` variables of this function that have an initializer: the function of it, and what it takes from here
+  final Map<Object, (String, List<Object>)> _lates = {};
   final List<Instr> _selfMakes = [];
   final _handlers = <_Try>[];
   final _jumps = <_Jump>[];
@@ -380,7 +382,55 @@ class FnLower {
     return captureLocal[key];
   }
 
+  (String, List<Object>)? _lateOf(Object key) => _lates[key] ?? parent?._lateOf(key);
+
+  /// A condition that says nothing: no guard of a summary comes from it and it has no place (it is no check); [name] only
+  /// gives it something to compare.
+  int unknown(String name) {
+    final c = local('', null);
+    out.locals[c] = Local('', 'dart:core#bool', 'bool');
+    emit('binop', dsts: [c], args: [nilConst(Pos.none), constant('string', name, null, Pos.none)], at: Pos.none, more: {'operator': 'is'});
+    return c;
+  }
+
+  /// `late T x = e;`: `e` runs at the first read of `x`, with what the variables hold then, so it is a function of its own
+  /// that a read calls with what they are at the read ([_runLate]).
+  void _declareLate(LocalVariableElement el, VariableDeclaration v, Expression init) {
+    declare(el.baseElement, v.name.lexeme, el.type, null, pos(v));
+    final (id, child) = _nested(this, v, (child, at) {
+      child.lowerInit(at: at, body: () {
+        final value = child.expr(init);
+        child.ret([value], child.pos(init));
+      });
+    });
+    // noted after the function is lowered: a read of `x` inside it is a read of the variable
+    _lates[el.baseElement] = (id, child.captures);
+  }
+
+  /// Which read is the first one is not known: at every read the initializer runs or not, and the variable holds what it gave
+  /// or what it held before.
+  void _runLate(Object key, (String, List<Object>) late, DartType? t, Pos at) {
+    if (cur == null) return;
+    final c = unknown('late');
+    final run = newBlock();
+    final join = newBlock();
+    branch(c, run, join, Pos.none);
+    cur = run;
+    final (id, captures) = late;
+    final fn = _makeClosure(this, id, captures, null, at);
+    final r = tmp(t);
+    emit('call', dsts: [r], args: [fn], at: at, more: {
+      'callee': {'kind': 'value'}
+    });
+    mayThrow();
+    writeVar(key, t, r, at);
+    jump(join);
+    cur = join;
+  }
+
   int readVar(Object key, DartType? t, Pos at) {
+    final late = _lateOf(key);
+    if (late != null) _runLate(key, late, t, at);
     if (selfKey != null && key == selfKey && !vars.containsKey(key)) {
       // the name of a local function, inside its own body (a recursive call): the function itself
       final d = tmp(t);
@@ -437,8 +487,12 @@ class FnLower {
       case VariableDeclarationStatement():
         for (final v in s.variables.variables) {
           final init = v.initializer;
-          final value = init == null ? null : expr(init);
           final el = v.declaredFragment?.element;
+          if (el is LocalVariableElement && el.isLate && init != null) {
+            _declareLate(el, v, init);
+            continue;
+          }
+          final value = init == null ? null : expr(init);
           if (el == null) continue;
           declare(el.baseElement, v.name.lexeme, el.type, value, pos(v));
         }

@@ -133,9 +133,30 @@ class Program {
   /// implicit `super()`), and the class that holds that constructor. When that class is read, both are written out even
   /// if nothing is in them: the call is a call that the source makes, and it must have a callee to go to.
   final implicitSuperCtors = <(String ctor, String superCtor, String superClass)>[];
-  /// The variables of the library, the static fields and the `late` fields whose initializer calls something: reading one
+  /// The variables of the library and the static fields whose initializer calls something: reading one
   /// runs the initializer, at a place that the reader does not say (see `_lazyInitCall`).
   final lazyInits = <String>{};
+  /// The `late` instance fields with an initializer, by name: each has a function (`x$init`) that a read of it calls.
+  final _lateFields = <String, List<MethodImpl>>{};
+
+  void noteLateField(FieldElement fe) {
+    final cls = fe.enclosingElement;
+    final g = fe.getter;
+    if (cls is InterfaceElement && g != null) (_lateFields[fe.name ?? ''] ??= []).add(MethodImpl(cls, '${symbolOf(fe)}\$init', g));
+  }
+
+  /// The id of the function of the initializer of [fe], null when it is no `late` field with one that was read.
+  String? lateInit(FieldElement fe) {
+    if (fe.isStatic || !fe.isLate) return null;
+    final id = '${symbolOf(fe)}\$init';
+    return (_lateFields[fe.name ?? ''] ?? const []).any((m) => m.id == id) ? id : null;
+  }
+
+  /// The ones that a read of `d.name` of a `dynamic` value may run (the receivers as for [dynamicCandidates]).
+  List<MethodImpl> lateInitCandidates(String name, LibraryElement? from, Set<InterfaceElement>? receivers) => [
+        for (final impl in _lateFields[name] ?? const <MethodImpl>[])
+          if ((!name.startsWith('_') || impl.el?.library == from) && (receivers == null || receivers.any((r) => _reaches(r, impl, name)))) impl,
+      ]..sort((a, b) => a.id.compareTo(b.id));
 
   /// Closes [ctorsOut] over [ctorCalls]: a constructor that calls one that is written out is written out.
   void closeCtors() {

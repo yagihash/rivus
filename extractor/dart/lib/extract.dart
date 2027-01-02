@@ -599,8 +599,12 @@ class _Index extends RecursiveAstVisitor<void> {
   void visitVariableDeclaration(VariableDeclaration node) {
     final el = node.declaredFragment?.element;
     final init = node.initializer;
-    if (init != null && !_declaredInBody(node) && !node.isConst && (el is TopLevelVariableElement || (el is FieldElement && (el.isStatic || el.isLate))) && _callsSomething(init)) {
-      prog.lazyInits.add(symbolOf(el!));
+    if (init != null && !_declaredInBody(node) && !node.isConst) {
+      if (el is FieldElement && !el.isStatic) {
+        if (el.isLate) prog.noteLateField(el);
+      } else if ((el is TopLevelVariableElement || el is FieldElement) && _callsSomething(init)) {
+        prog.lazyInits.add(symbolOf(el!));
+      }
     }
     super.visitVariableDeclaration(node);
   }
@@ -804,6 +808,17 @@ class _Scan extends RecursiveAstVisitor<void> {
   final assigned = <Object>{};
   final _declIn = <Object, AstNode>{};
   final _stack = <AstNode>[];
+  // the `late` locals with an initializer, with the variables that the initializer reads; and the one whose initializer we are in
+  final _lateReads = <Object, Set<Object>>{};
+  Object? _late;
+
+  final _captured = <Object>{}; // the `late` ones that [_capture] went through
+
+  /// A function inside reads the `late` variable [el]: it runs the initializer, which takes what the function holds.
+  void _capture(Object el) {
+    captured.add(el);
+    if (_lateReads.containsKey(el) && _captured.add(el)) _lateReads[el]!.forEach(_capture);
+  }
 
   void _push(AstNode n, void Function() f) {
     _stack.add(n);
@@ -818,6 +833,17 @@ class _Scan extends RecursiveAstVisitor<void> {
   void visitVariableDeclaration(VariableDeclaration node) {
     final el = node.declaredFragment?.element;
     if (el != null && _stack.isNotEmpty) _declIn[el.baseElement] = _stack.last;
+    final init = node.initializer;
+    if (el is LocalVariableElement && el.isLate && init != null) {
+      // set at a read: a cell when a function inside reads it
+      assigned.add(el.baseElement);
+      _lateReads[el.baseElement] = {};
+      final around = _late;
+      _late = el.baseElement;
+      super.visitVariableDeclaration(node);
+      _late = around;
+      return;
+    }
     super.visitVariableDeclaration(node);
   }
 
@@ -836,7 +862,15 @@ class _Scan extends RecursiveAstVisitor<void> {
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) {
     final el = node.element?.baseElement;
-    if (el != null && _stack.isNotEmpty && _declIn[el] != null && _declIn[el] != _stack.last) captured.add(el);
+    if (el != null && _stack.isNotEmpty && _declIn[el] != null) {
+      final inner = _declIn[el] != _stack.last;
+      if (_late != null && el != _late) {
+        _lateReads[_late]!.add(el);
+        // what the initializer reads of another `late` one, that one keeps
+        if (_lateReads.containsKey(el)) captured.add(el);
+      }
+      if (inner) _capture(el);
+    }
     super.visitSimpleIdentifier(node);
   }
 
@@ -847,8 +881,14 @@ class _Scan extends RecursiveAstVisitor<void> {
     }
     if (t is SimpleIdentifier) {
       final el = t.element?.baseElement;
-      if (el != null) assigned.add(el);
+      if (el != null) _assign(el);
     }
+  }
+
+  /// A write of [el]: one in the initializer of a `late` variable, which is a function of its own, is a write from inside.
+  void _assign(Object el) {
+    assigned.add(el);
+    if (_late != null) captured.add(el);
   }
 
   @override
@@ -861,7 +901,7 @@ class _Scan extends RecursiveAstVisitor<void> {
   @override
   void visitAssignedVariablePattern(AssignedVariablePattern node) {
     final el = node.element?.baseElement;
-    if (el != null) assigned.add(el);
+    if (el != null) _assign(el);
     super.visitAssignedVariablePattern(node);
   }
 
@@ -996,12 +1036,52 @@ class _Lower extends RecursiveAstVisitor<void> {
         final fe = v.declaredFragment?.element;
         if (fe is! FieldElement) continue;
         _fieldFunctions(fe, v);
+        if (fe.isLate && v.initializer != null) _guarded('${symbolOf(fe)}\$init', () => _lateInitLower(fe, v));
       }
       return;
     }
     for (final v in node.fields.variables) {
       _initializer(v);
     }
+  }
+
+  /// The initializer of a `late` field of an object: a function of the object that a read of the field calls (the first one
+  /// runs it, and which one that is is not known). It sets the field or leaves it: a value that was set before stays.
+  void _lateInitLower(FieldElement fe, VariableDeclaration v) {
+    final init = v.initializer;
+    final cls = fe.enclosingElement;
+    if (init == null || cls is! InterfaceElement) return;
+    final out = FuncOut('${symbolOf(fe)}\$init')
+      ..symbol = ''
+      ..recv = true
+      ..dep = unit.dep
+      ..exported = !(fe.name ?? '').startsWith('_');
+    out.pos = unit.pos(v, v.offset);
+    out.end = unit.at(v.end);
+    out.results.add(typeId(fe.type));
+    final scan = _Scan();
+    scan._stack.add(v);
+    v.accept(scan);
+    final f = FnLower(prog, unit, out, cells: scan.captured, assigned: scan.assigned);
+    f.lowerInit(
+      at: unit.at(v.offset),
+      params: [(thisKey, 'this', cls.thisType)],
+      body: () {
+        final value = f.expr(init);
+        final c = f.unknown(fe.name ?? '');
+        final set = f.newBlock();
+        final join = f.newBlock();
+        f.branch(c, set, join, Pos.none);
+        f.cur = set;
+        final self = f.readVar(thisKey, null, out.pos);
+        f.emit('field_store', args: [self, value], at: f.pos(v), more: {'field': fe.name ?? '', ...erasedStore(fe.type)});
+        f.jump(join);
+        f.cur = join;
+        f.ret([value], f.pos(v));
+      },
+    );
+    unit.funcTexts(out.id, v);
+    prog.out.func(out);
   }
 
   void _fieldFunctions(FieldElement fe, AstNode node) {
@@ -1037,9 +1117,7 @@ class _Lower extends RecursiveAstVisitor<void> {
           f.emit('field_store', args: [self, v], at: out.pos, more: {'field': fe.name ?? '', ...erasedStore(fe.type)});
           f.ret([], out.pos);
         } else {
-          final d = f.tmp(fe.type);
-          f.emit('field_load', dsts: [d], args: [self], at: out.pos, more: {'field': fe.name ?? ''});
-          f.ret([d], out.pos);
+          f.ret([fieldRead(f, fe, self, fe.name ?? '', fe.type, out.pos, out.pos)], out.pos);
         }
       },
     );
@@ -1417,7 +1495,8 @@ class _Lower extends RecursiveAstVisitor<void> {
     for (final m in _fieldsOf(cls)) {
       final init = m.initializer;
       final el = m.declaredFragment?.element;
-      if (init == null || el == null) continue;
+      // (the initializer of a `late` field runs at a read, not here: _lateInitLower)
+      if (init == null || el == null || el is FieldElement && el.isLate) continue;
       final v = f.expr(init);
       f.emit('field_store', args: [self, v], at: f.pos(m), more: {'field': el.name ?? ''});
     }
@@ -1508,13 +1587,13 @@ class _Lower extends RecursiveAstVisitor<void> {
     }
   }
 
-  /// A mixin of another file has field initializers that this constructor runs, and they are not lowered
+  /// A mixin of another file has field initializers (not `late` ones) that this constructor runs, and they are not lowered
   /// here: said, so that nothing is left out without a trace.
   void _foreignMixinFields(FnLower f, InterfaceElement cls, Pos at) {
     if (cls is! ClassElement) return;
     for (final m in cls.mixins) {
       final el = m.element;
-      if (!el.fields.any((x) => !x.isStatic && x.hasInitializer)) continue;
+      if (!el.fields.any((x) => !x.isStatic && !x.isLate && x.hasInitializer)) continue;
       if (_declaredFields(el).isEmpty) {
         f.emit('unsupported', at: at, more: {'reason': 'the field initializers of the mixin ${el.name} are in another file'});
       }
@@ -1685,13 +1764,13 @@ class _DeclFinder extends RecursiveAstVisitor<void> {
     super.visitEnumConstantDeclaration(node);
   }
 
-  /// The initializer of a variable of the library or a static field is a function of its own (`name$init`); the one of a
-  /// field of an object is lowered in the constructor that the class has by default (`Class.new`).
+  /// The initializer of a variable of the library, a static field or a `late` field is a function of its own (`name$init`); the
+  /// one of another field of an object is lowered in the constructor that the class has by default (`Class.new`).
   @override
   void visitVariableDeclaration(VariableDeclaration node) {
     final el = node.declaredFragment?.element;
     if (node.initializer != null && el != null) {
-      if (el is TopLevelVariableElement || (el is FieldElement && el.isStatic)) {
+      if (el is TopLevelVariableElement || (el is FieldElement && (el.isStatic || el.isLate))) {
         consider(node, '${symbolOf(el)}\$init');
       } else if (el is FieldElement) {
         final cls = el.enclosingElement;
