@@ -4,8 +4,9 @@
 #
 # The body is read. With the parameter of type *fiber.Ctx as the source, the getters (Params, Query, Body, Get, Cookies, ...)
 # carry it by the body, so they have no rows. The parsers fill the value they are given by reflection, which the body does not
-# show, so the value at that argument is a source. The body carries the request as well to what the program registered: the
-# route (Route), which is cut here.
+# show, so their rows move the context into that argument (as the gin pack's binders do) and their bodies are not read: a
+# source at the argument would travel through the body to the handlers of other requests. The body carries the request as
+# well to what the program registered: the route (Route), which is cut here.
 #
 # Checked: the names and parameters of the functions that have a row, in the published source of v2.0.6 to v2.52.16 (the
 # functions that a version does not have yet match nothing there); the flows, with snippets on v2.52.14, v2.40.1 and v2.20.2.
@@ -36,19 +37,19 @@ entries:
     rationale: 'the route the program registered'
   # ctx.go: these decode into the value given through github.com/gofiber/fiber/v2/internal/schema, by reflection.
   - function: (*github.com/gofiber/fiber/v2.Ctx).BodyParser
-    value_from: [{at: arg0, label: http.request}]
+    moves: [{from: recv, to: arg0}, {from: arg0, to: result}]
     rationale: 'the value given is filled from the request'
   - function: (*github.com/gofiber/fiber/v2.Ctx).CookieParser
-    value_from: [{at: arg0, label: http.request}]
+    moves: [{from: recv, to: arg0}, {from: arg0, to: result}]
     rationale: 'the value given is filled from the request'
   - function: (*github.com/gofiber/fiber/v2.Ctx).ParamsParser
-    value_from: [{at: arg0, label: http.request}]
+    moves: [{from: recv, to: arg0}, {from: arg0, to: result}]
     rationale: 'the value given is filled from the request'
   - function: (*github.com/gofiber/fiber/v2.Ctx).QueryParser
-    value_from: [{at: arg0, label: http.request}]
+    moves: [{from: recv, to: arg0}, {from: arg0, to: result}]
     rationale: 'the value given is filled from the request'
   - function: (*github.com/gofiber/fiber/v2.Ctx).ReqHeaderParser
-    value_from: [{at: arg0, label: http.request}]
+    moves: [{from: recv, to: arg0}, {from: arg0, to: result}]
     rationale: 'the value given is filled from the request'
   - function: (*github.com/gofiber/fiber/v2.Ctx).Redirect
     used_as: [{at: arg0, label: http.redirect_location}]

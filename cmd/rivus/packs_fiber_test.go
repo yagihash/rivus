@@ -11,13 +11,14 @@ import (
 // The fixed cases of the pack of fiber (internal/packs/models/go-fiber.yaml). The library is a stub module that a replace
 // points to, so nothing is fetched; the names and parameters are those of fiber v2.52.14 (ctx.go, client.go,
 // middleware/proxy). As there the parsers put nothing of the context into the value they are given where the body can show
-// it, and Route gives the path of the request when no route matched.
+// it (they only keep the value, in state that the handlers share), and Route gives the path of the request when no route matched.
 
 const fiberImport = "github.com/gofiber/fiber/v2"
 
 const fiberStub = `package fiber
 
 import (
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -31,8 +32,14 @@ type Ctx struct {
 
 type Route struct{ Path string }
 
+// kept is state that the handlers share: the parsers put what they are given in it, and Query reads it, as the body of fiber
+// carries what one handler parses to the context of another.
+var kept []interface{}
+
 func (c *Ctx) Params(key string, defaultValue ...string) string { return c.request.PathValue(key) }
-func (c *Ctx) Query(key string, defaultValue ...string) string  { return c.request.URL.Query().Get(key) }
+func (c *Ctx) Query(key string, defaultValue ...string) string {
+	return c.request.URL.Query().Get(key) + fmt.Sprint(kept...)
+}
 func (c *Ctx) Get(key string, defaultValue ...string) string    { return c.request.Header.Get(key) }
 func (c *Ctx) Body() []byte {
 	b, _ := io.ReadAll(c.request.Body)
@@ -46,11 +53,26 @@ func (c *Ctx) Route() *Route {
 	return c.route
 }
 
-func (c *Ctx) BodyParser(out interface{}) error      { return nil }
-func (c *Ctx) CookieParser(out interface{}) error    { return nil }
-func (c *Ctx) ParamsParser(out interface{}) error    { return nil }
-func (c *Ctx) QueryParser(out interface{}) error     { return nil }
-func (c *Ctx) ReqHeaderParser(out interface{}) error { return nil }
+func (c *Ctx) BodyParser(out interface{}) error {
+	kept = append(kept, out)
+	return nil
+}
+func (c *Ctx) CookieParser(out interface{}) error {
+	kept = append(kept, out)
+	return nil
+}
+func (c *Ctx) ParamsParser(out interface{}) error {
+	kept = append(kept, out)
+	return nil
+}
+func (c *Ctx) QueryParser(out interface{}) error {
+	kept = append(kept, out)
+	return nil
+}
+func (c *Ctx) ReqHeaderParser(out interface{}) error {
+	kept = append(kept, out)
+	return nil
+}
 
 func (c *Ctx) Redirect(location string, status ...int) error              { return nil }
 func (c *Ctx) RedirectBack(fallback string, status ...int) error          { return nil }
@@ -201,6 +223,22 @@ func TestFiberPackSource(t *testing.T) {
 	for i := range categories {
 		categories[i] = "command_injection"
 	}
+	expectFiber(t, cases, categories)
+}
+
+// A parser fills the value from the context of its own handler: the body, which keeps the value in state that the handlers
+// share, must not make the parser of one handler the source of a sink of another.
+func TestFiberPackParsersStayInTheirHandler(t *testing.T) {
+	t.Parallel()
+	var cases []packCase
+	var categories []string
+	for _, m := range []string{"BodyParser", "CookieParser", "ParamsParser", "QueryParser", "ReqHeaderParser"} {
+		cases = append(cases, packCase{name: "only " + m, body: fmt.Sprintf("var q struct{ N string }\n\t_ = c.%s(&q)", m)})
+		categories = append(categories, "")
+	}
+	// one finding, whose source is the context of this handler
+	cases = append(cases, packCase{name: "redirect", body: `_ = c.Redirect(c.Query("u"))`})
+	categories = append(categories, "open_redirect")
 	expectFiber(t, cases, categories)
 }
 
