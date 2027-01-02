@@ -131,6 +131,18 @@ func (s *state) seed() {
 	}
 }
 
+// paramAt is the root of the parameter that a symbolic element numbers idx (the receiver first, then the free variables, as
+// seedParam is called), unknownRoot when the function has no such parameter.
+func (s *state) paramAt(idx int) Root {
+	switch n := len(s.fn.Params); {
+	case idx >= 0 && idx < n:
+		return own(s.fn.Params[idx])
+	case idx >= n && idx-n < len(s.fn.FreeVars):
+		return own(s.fn.FreeVars[idx-n])
+	}
+	return unknownRoot
+}
+
 func (s *state) seedParam(v *sg.Value, idx int) {
 	r := own(v)
 	s.paramRoot[r] = idx

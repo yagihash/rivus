@@ -145,9 +145,9 @@ func (s *state) lostWrites() {
 	}
 }
 
-// cutPathAt is p cut to the depth limit of this function.
+// cutPathAt is p cut to the depth limit of this function. p is a place of a callee's summary, so its root is not known here.
 func (s *state) cutPathAt(p string) string {
-	c, _ := s.trunc(p, s.k())
+	c, _ := s.trunc(unknownRoot, p, s.k())
 	return c
 }
 

@@ -48,7 +48,7 @@ func (s *state) heldCopyPointees(slot Loc) []Loc {
 func (s *state) heldStep(c Loc) (direct, next []Loc) {
 	direct = sortedLocs(s.ptrAlias[c])
 	add := func(l Loc) {
-		l.Path, _ = s.trunc(l.Path, s.k()) // a path that grows round a loop of copies is cut: the walk ends
+		l.Path, _ = s.trunc(l.Root, l.Path, s.k()) // a path that grows round a loop of copies is cut: the walk ends
 		next = append(next, l)
 	}
 	if w := collapseIdx(c.Path); w != c.Path {
@@ -274,7 +274,7 @@ func (s *state) copyWalk() func(whole []Loc, f func(cell Loc, path string)) {
 				if !pathHasPrefix(dst.Path, c.cell.Path) {
 					continue
 				}
-				path, _ := s.trunc(c.path+dst.Path[len(c.cell.Path):], s.k())
+				path, _ := s.trunc(unknownRoot, c.path+dst.Path[len(c.cell.Path):], s.k())
 				for _, src := range s.copyOf[dst] {
 					if next := (part{src, path}); !seen[next] {
 						seen[next] = true

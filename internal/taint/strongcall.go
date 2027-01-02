@@ -393,7 +393,7 @@ func (s *state) initStrongCall(in *sg.Instr) {
 			continue
 		}
 		p := addr[0].Path + pl.path
-		if cut, trunc := s.trunc(p, s.k()); trunc || cut != p {
+		if cut, trunc := s.trunc(addr[0].Root, p, s.k()); trunc || cut != p {
 			continue
 		}
 		c.strong = append(c.strong, strongWrite{in, p})

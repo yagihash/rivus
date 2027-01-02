@@ -73,7 +73,7 @@ func (d *dstList) firstOfEach(s *state, n int) []Loc {
 	seen := make(map[cell]int, len(d.locs))
 	var out []Loc
 	for _, l := range d.locs {
-		cut, norm := s.cutOf(l.Path)
+		cut, norm := s.cutOf(l.Root, l.Path)
 		c := cell{Loc{l.Root, cut.path}, cut.trunc, d.ptrCut[l]}
 		if seen[c] < n || s.numericLoc(Loc{l.Root, norm}) {
 			seen[c]++
