@@ -10,6 +10,10 @@ entries:
   # Says nothing of the receiver or the result (testdata/go/cases/overwrite).
   - function: (*example.com/cases/cases/overwrite.obj).modeled
     moves: none
+  # Beside a body that writes the field: the result is what the receiver is (testdata/go/cases/selfcopy).
+  - function: (example.com/cases/cases/selfcopy.Conf).modelled
+    moves:
+      - {from: recv, to: result}
   - function: example.com/cases/lib.Source
     value_from:
       - {at: result, label: http.request}

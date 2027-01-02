@@ -357,11 +357,11 @@ type state struct {
 	// analysis of a function (resultseed.go) takes the end of the first one's time
 	notAfter time.Time
 
-	// pstrong are the strong stores through a parameter's pointee, and dropSeed the places of the read being made that leave out
+	// pstrong are the strong stores through a parameter's pointee, and seedReads the places of the read being made that leave out, or note,
 	// the incoming symbolic element (strongparam.go)
 	pstrong     []paramStrong
 	pstrongDone bool
-	dropSeed    map[Loc]bool
+	seedReads   map[Loc]seedRead
 }
 
 // k is the access path depth of this function: Options.DepK in a function of a dependency (when it is set), Options.K in

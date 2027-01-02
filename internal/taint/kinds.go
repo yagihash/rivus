@@ -34,6 +34,7 @@ var Kinds = []KindInfo{
 	{KindUnmodeledLibraryCall, AttributableRivus, "A library call has no model, so how taint passes through it is not known."},
 	{KindDependencyBodyUnread, AttributableRivus, "Among the candidates of a call of an interface that has a model there was a dependency function whose body was not read."},
 	{KindProjectBodyUnread, AttributableRivus, "The extractor could not read the body of a function of the project."},
+	{KindOverwriteUnresolved, AttributableRivus, "A copy of what a parameter points to was written back there (`b := *a; …; *a = b`) before this read, and whether the copy had written the part that is read is not told: what the caller held there may be gone."},
 	{KindModelApproximation, AttributableRivus, "The flow model declares itself an approximation."},
 	{KindContextDependentSanitizer, AttributableTarget, "The value passed an escaping function, and whether it is harmless depends on the output context (body, attribute value, URL, script, style sheet). It may be dangerous in this context."},
 	{KindNumericStop, AttributableRivus, "The data of the source became a number or a bool, and it is not followed from there (the default)."},

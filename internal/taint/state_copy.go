@@ -34,7 +34,8 @@ func (s *state) copyLocSkipping(src, dst Loc, w func(f found) *why, withParams b
 		if s.order != nil && s.unseenAtRead(f, src.Path) {
 			continue
 		}
-		if s.isDroppedSeed(src, f) {
+		marked, isMarked := s.seedReadOf(src, f)
+		if isMarked && marked.note == nil {
 			continue
 		}
 		if !withParams && f.E.Kind == Param {
@@ -68,7 +69,11 @@ func (s *state) copyLocSkipping(src, dst Loc, w func(f found) *why, withParams b
 		if mapCell {
 			note = s.withMapCellNote // a map read by a key (readCell): the cell of that key is not the union of the elements
 		}
-		s.add(dl, f.E, s.markSeq(note(w(f), src.Path, f.Cell.Path, dl.Path), src.Root, dl.Root))
+		hop := w(f)
+		if isMarked {
+			hop.setNotes(appendNote(hop.notes(), marked.note))
+		}
+		s.add(dl, f.E, s.markSeq(note(hop, src.Path, f.Cell.Path, dl.Path), src.Root, dl.Root))
 		mark.done()
 	}
 }

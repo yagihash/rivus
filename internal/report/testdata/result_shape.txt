@@ -64,6 +64,7 @@ kind missing_source
 kind model_approximation
 kind named_unresolved
 kind numeric_stop
+kind overwrite_unresolved
 kind pointer_alias
 kind possible_panic
 kind project_body_unread

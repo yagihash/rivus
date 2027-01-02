@@ -35,7 +35,7 @@ func TestStrongUpdateNeedsCompleteLocs(t *testing.T) {
 	for _, complete := range []bool{true, false} {
 		s := &state{eng: &Engine{opts: DefaultOptions()}, fn: &sg.Func{}, cells: map[Root]map[string]Set{}, pstrongDone: true, pstrong: []paramStrong{{k, root, "/Last", &sg.Value{}}}, locsFinal: true, locsComplete: complete}
 		undo := s.dropIncoming(r, src, nil)
-		if got := len(s.dropSeed) > 0; got != complete {
+		if got := len(s.seedReads) > 0; got != complete {
 			t.Errorf("locsComplete=%v: dropped = %v", complete, got)
 		}
 		undo()
