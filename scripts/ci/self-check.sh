@@ -26,6 +26,9 @@
 #   - uncertainties (the entries of the report's list) is one row, with the base's and the ratio as above, and the five kinds with the most entries of this run; never judged.
 #   - budget_exhausted, func_timeouts and adds_max_single_run (with its share of budget) are shown beside the base's and never judged.
 #     budget_exhausted over 0 (a summary may miss flows) is a GitHub ::warning with the names of the cut functions, and never fails.
+#   - the functions that grew: <stats dir>/self-funcs.json ({"functions": [{"func", "adds", "summary_elems", "summary_sink_reaches"}, ...]}, every function of the run)
+#     against the base's file of that name. For each of the three, the ten functions with the largest increase, "new" for one the base does not have; never judged.
+#     Without the file, here or in the base, the report says so.
 # When the base is an earlier run than the base commit (SELF_BASE_SHA, SELF_BASE_AHEAD: the commits main took after it), the ratio holds their changes too: the warning and the failure say so.
 # The report goes to stdout, to self-check.md beside the stats (and to $GITHUB_STEP_SUMMARY when it is set), for the `## CI measurements` of the pull request body.
 source "$(dirname "$0")/lib.sh"
@@ -75,6 +78,8 @@ func_name() {
 # at_least <value> <of> <percent>: whether value is percent % of of or more, by the raw values
 at_least() { awk -v a="$1" -v b="$2" -v p="$3" 'BEGIN { exit !(a * 100 >= b * p) }'; }
 
+table="Functions that grew the most"
+see=" The table \"$table\" of this report lists them."
 cause="A common cause: a field added to an analysis setting or to the type of a large table can make the same function be analysed one more round."
 
 pe=$(per "$e" "$f") bpe= psk=$(per "$sk" "$f") bpsk=
@@ -98,10 +103,10 @@ growth() {
   if [ -n "$rf" ] && [ $(($2 * bf)) -le $(($3 * f)) ]; then
     notes+=("$name grew by ${r}% but per function did not (${rf}%): rivus's own code grew, not the work for each function.")
   elif at_least "$2" "$3" $((100 + fail)); then
-    notes+=("FAIL: $name grew by ${r}% (${fail}% or more): base $3, now $2. Treat it as an accident: fix it, or split the pull request.${4:-}$since")
+    notes+=("FAIL: $name grew by ${r}% (${fail}% or more): base $3, now $2. Treat it as an accident: fix it, or split the pull request.${4:-}$see$since")
     status=1
   else
-    notes+=("WARN: $name grew by ${r}% (over ${warn}%): base $3, now $2. Say in the PR body which function it grew in, and why.${4:-}$since")
+    notes+=("WARN: $name grew by ${r}% (over ${warn}%): base $3, now $2. Say in the PR body which function it grew in, and why.${4:-}$see$since")
   fi
 }
 # ratio <value> <base>: the change in percent, empty without a base to divide by
@@ -156,7 +161,7 @@ for k in largest_summary_elems:largest_summary largest_summary_sink_reaches:larg
   else
     r="$(pct "$v" "$bv")%"
     if at_least "$v" "$bv" $((100 + largewarn)); then
-      notes+=("WARN: $key grew by ${r} (${largewarn}% or more): base $bv ${bvn:-(no name)}, now $v ${vn:-(no name)}. Say in the PR body which function grew, and why.$since")
+      notes+=("WARN: $key grew by ${r} (${largewarn}% or more): base $bv ${bvn:-(no name)}, now $v ${vn:-(no name)}. Say in the PR body which function grew, and why.$see$since")
     fi
   fi
   rep+=("| $key | ${v:-?}${vn:+ $vn} | ${bv:--}${bvn:+ $bvn} | ${r:--} |")
@@ -195,6 +200,34 @@ else
     status=1
   fi
 fi
+# the functions that grew, folded: the warnings above point here
+funcs=$(dirname "$cur")/self-funcs.json basefuncs=
+if [ -n "$base" ]; then basefuncs=$(dirname "$base")/self-funcs.json; fi
+# sizes <file>: whether it is a file of per-function sizes
+sizes() { jq -e '.functions | type == "array" and length > 0 and all(.[]; (.func | type) == "string" and ([.adds, .summary_elems, .summary_sink_reaches] | all(type == "number")))' "$1" >/dev/null 2>&1; }
+grew=()
+if ! sizes "$funcs"; then
+  grew+=("The functions that grew are not listed: this run has no per-function numbers (self-funcs.json is missing or cannot be read).")
+elif [ -z "$basefuncs" ] || ! sizes "$basefuncs"; then
+  grew+=("The functions that grew are not listed: the base has no per-function numbers (self-funcs.json is missing or cannot be read).")
+else
+  grew+=("<details><summary>$table</summary>" "")
+  for k in adds summary_elems summary_sink_reaches; do
+    # a name is text of the analysed code: cleaned as func_name does
+    rows=$(jq -r --arg k "$k" --slurpfile base "$basefuncs" '
+      ($base[0].functions | map({key: .func, value: .[$k]}) | from_entries) as $b
+      | [.functions[] | {func, now: .[$k], old: $b[.func]} | .by = .now - (.old // 0) | select(.by > 0)]
+      | sort_by(-.by, .func) | .[:10][]
+      | "| `\(.func | gsub("[[:cntrl:]`]"; "") | gsub("\\|"; "\\|"))` | \(.now) | \(.old // "new") | +\(.by) |"' "$funcs") || die "$funcs: the functions that grew cannot be listed"
+    if [ -z "$rows" ]; then
+      grew+=("No function grew in $k." "")
+    else
+      grew+=("| $k: function | this PR | base | increase |" "|---|---|---|---|" "$rows" "")
+    fi
+  done
+  grew+=("</details>")
+fi
+rep+=("" "${grew[@]}")
 rep+=("")
 [ ${#notes[@]} -eq 0 ] || rep+=("${notes[@]/#/- }")
 printf '%s\n' "${rep[@]}"
