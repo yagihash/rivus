@@ -80,7 +80,7 @@ type CallRow struct {
 //   - the call is at a place of a file that the ground truth of the fixture names (a file of a site or of a callee), and the callee is declared in one:
 //     the ground truth records only the functions of the fixture that carry a probe, called from the fixture, so an edge to the library, to the harness,
 //     or from the driver (main.go) is not compared;
-//   - the call is in a function that ran: one that holds a call of a line, or that a line calls. The functions that only the value-flow variants run
+//   - the call is in a function that ran: one that holds a call of a line, that a line calls, or an initializer that a read calls (ranInitializers). The functions that only the value-flow variants run
 //     (flow_*, ctrl_*) are not run by the observation of the calls, so the ground truth says nothing of their calls.
 //
 // A function that ran and made no call of a line (all its edges are extra, or it calls nothing) is not seen as one that ran. An edge of a call that the
@@ -90,13 +90,14 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 	cols := res.src != nil
 	files := map[string]bool{}
 	var rows []CallRow
-	used := map[int]bool{} // the edges that a line has
+	calls, inits := res.splitInitializers(lang) // only calls are matched with lines or counted as extra
+	used := map[int]bool{}                      // the edges of calls that a line has
 	ran := map[string]bool{}
 	for _, t := range truths {
 		files[t.Site.File], files[t.Callee.File] = true, true
 		var kinds []string
 		placeless := false // a super-ctor line has taken an edge that has no place (1:1)
-		for i, e := range res.Edges {
+		for i, e := range calls {
 			if t.matches(e, cols) && (e.Callee.at(t.Callee, cols) || t.implicitCtorCallee(e)) {
 				if t.staticSuperCtor() && !e.Site.at(t.Site, cols) {
 					// The edge has no place (1:1), so the caller is what tells the lines apart, and the line has no caller: a line takes one such edge,
@@ -144,10 +145,11 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 		}
 		rows = append(rows, row)
 	}
+	ranInitializers(truths, inits, cols, ran)
 	// An implicit line of a kind whose place is a convention (lazy-init, std-callback, see sameStmtConvention) that has no edge takes an edge that would
 	// be extra, of the same callee and the same statement: the edge is right, and the ground truth puts the line at another place.
 	inScope := func(i int) bool {
-		e := res.Edges[i]
+		e := calls[i]
 		return !used[i] && ran[e.Caller] && files[e.Site.File] && files[e.Callee.File]
 	}
 	for ri := range rows {
@@ -157,7 +159,7 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 		}
 		var kinds []string
 		var take []int
-		for i, e := range res.Edges {
+		for i, e := range calls {
 			if inScope(i) && t.sameStmtConvention(e) && e.Callee.at(t.Callee, cols) {
 				take = append(take, i)
 				kinds = appendOnce(kinds, e.Kind)
@@ -165,21 +167,22 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 		}
 		for _, i := range take {
 			used[i] = true
-			ran[res.Edges[i].CalleeID] = true // the callee ran, as the one of a line that matches (the line is implicit, never derived: static)
+			ran[calls[i].CalleeID] = true // the callee ran, as the one of a line that matches (the line is implicit, never derived: static)
 		}
 		if len(take) > 0 {
 			rows[ri].Class, rows[ri].Detail = CallImplicitEdge, kinds
 		}
 	}
+	ranInitializers(truths, inits, cols, ran) // a function that only an edge taken above says ran may read one too
 	// an extra edge is of the flow layer when every edge of the call to that callee is
 	structural := map[[2]Pos]bool{}
-	for i, e := range res.Edges {
+	for i, e := range calls {
 		if !used[i] && !e.Context {
 			structural[[2]Pos{e.Site, e.Callee}] = true
 		}
 	}
 	seen := map[[2]Pos]bool{}
-	for i, e := range res.Edges {
+	for i, e := range calls {
 		if used[i] || !ran[e.Caller] || !files[e.Site.File] || !files[e.Callee.File] || seen[[2]Pos{e.Site, e.Callee}] {
 			continue
 		}
