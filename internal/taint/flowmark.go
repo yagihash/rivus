@@ -179,6 +179,7 @@ func (s *state) lowerMark(r ref, m flowMark) {
 	if n := old.meet(m); n != old {
 		s.marks.set(r, n)
 		s.lowered = true
+		s.lowers++
 		if s.lowerVer == nil {
 			s.lowerVer = map[Root]int{}
 		}

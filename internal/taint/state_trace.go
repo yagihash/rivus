@@ -93,8 +93,8 @@ type guardAnswer struct {
 // cachedCollect is a remembered answer of collect, valid while the root has
 // the version it had.
 type cachedCollect struct {
-	ver   int
-	found []found
+	ver int
+	*collected
 }
 
 // stepsAfterLead is the steps of the element without its lead, and the lead (the steps of the writer of a global variable, which

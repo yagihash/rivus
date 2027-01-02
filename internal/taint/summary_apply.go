@@ -73,7 +73,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		o.callAt = cc.in // the call is the read of the cells the closure or coroutine it is given captured (cellclosure.go, cellcoroutine.go)
 		defer func() { o.callAt = saved }()
 	}
-	s.collectMemo = map[Loc][]found{}
+	s.collectMemo = map[Loc]*collected{}
 	s.hadKeysMemo = nil
 	s.expandMemo = map[Elem][]expanded{}
 	s.keepMemo, s.onceMemo = map[Elem][]expanded{}, map[Elem][]expanded{}
