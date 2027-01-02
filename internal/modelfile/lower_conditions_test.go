@@ -74,7 +74,7 @@ func TestRuleSetRefusesConditions(t *testing.T) {
 		{"a constant of the receiver", conditioned("not_when: [{fact: argument_constant_is, of: recv, values: [x]}]"), "argN"},
 		{"a map of the receiver", conditioned("not_when: [{fact: argument_map_entry_is, of: recv, key: k, values: [v]}]"), "receiver"},
 		{"a header on a named argument", conditioned("not_when: [{fact: earlier_header_is, on: named.a, via: a.V, set: a.S, key: k, values: [v]}]"), "named argument"},
-		{"conditions at one of two places", ruled(oneRule(everySource, sqlUse, ""), two), "different conditions"},
+		{"conditions at one of two places", ruled(oneRule(everySource, sqlUse, ""), two), "different argument_type_is conditions"},
 		{"a rule that matches the label and names the function", named("{label: sql.statement}, {function: a.F, at: arg1}", "arg1"), atNamed},
 		{"a rule that only names the function", named("{function: a.F, at: arg1}", "arg1"), atNamed},
 		{"a second rule that names the function", codeCase{"bundled-rules.yaml",
@@ -83,7 +83,7 @@ func TestRuleSetRefusesConditions(t *testing.T) {
 		{"a rule that names every argument", named("{function: a.F, at: args}", "arg1"), atNamed},
 		{"a rule that names one of the arguments of the use", named("{function: a.F, at: arg1}", "args"), atNamed},
 		{"a rule that names every argument, and a use at a named one", named("{function: a.F, at: args}", "named.q"), atNamed},
-		{"a condition and a rule that names another place", named("{label: sql.statement}, {function: a.F, at: arg1}", "arg0"), "different conditions"},
+		{"a condition and a rule that names another place", named("{label: sql.statement}, {function: a.F, at: arg1}", "arg0"), "different argument_type_is conditions"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := lower(t, c.files, "m.yaml", Options{})

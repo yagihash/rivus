@@ -613,6 +613,7 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 
 // sinksAndTaken is sinksAt, with the sinks that a condition (`not_when`, `only_when`) took away.
 func sinksAndTaken(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon ir.TypeCanon, known namedNames, entries *entryEnv, at *IRRef, syms ...string) (out []model.Sink, taken []takenSink) {
+	var suppressed []suppressedSink
 	for _, s := range sinks {
 		// A sink whose names the call does not pass is none, so a condition has nothing to take away from it.
 		first := Arg0(in.Callee.Kind == ir.CalleeDynamic, hasRecv, s.SelfFirst)
@@ -648,19 +649,19 @@ func sinksAndTaken(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, c
 		// where the type of an argument is not decided, it is not known that the row speaks of the call at all
 		take := func(read bool) { taken = append(taken, takenSink{rs, read && !rs.UndecidedArg}) }
 		if c := s.Unless.ArgEntry; c != nil && entries.holds(fn, in, first, c) {
-			entries.suppress(fn, at, in, s, "arg_entry")
+			suppressed = append(suppressed, suppressedSink{rs, "arg_entry"})
 			take(true)
 			continue
 		}
 		if c := s.Unless.ArgValue; c != nil && entries.argValueHolds(fn, in, first, c) {
-			entries.suppress(fn, at, in, s, "arg_value")
+			suppressed = append(suppressed, suppressedSink{rs, "arg_value"})
 			take(true)
 			continue
 		}
 		if c := s.Unless.HeaderSet; c != nil {
 			read := entries.headerSetHolds(fn, in, hasRecv, first, c, s.WhenArgType, canon)
 			if read == headerSet {
-				entries.suppress(fn, at, in, s, "header_set")
+				suppressed = append(suppressed, suppressedSink{rs, "header_set"})
 				take(true)
 				continue
 			}
@@ -685,11 +686,12 @@ func sinksAndTaken(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, c
 			rs.CallerMustSetHeader = true
 		}
 		if entries.fixedHostHolds(fn, in, at, first, rs) {
-			entries.suppress(fn, at, in, s, "fixed_url_host")
+			suppressed = append(suppressed, suppressedSink{rs, "fixed_url_host"})
 			continue
 		}
 		out = append(out, rs)
 	}
+	entries.settle(fn, at, in, CallShape{N: len(in.Args), Dynamic: in.Callee.Kind == ir.CalleeDynamic, HasRecv: hasRecv}, out, suppressed)
 	return out, taken
 }
 

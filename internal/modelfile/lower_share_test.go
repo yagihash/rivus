@@ -201,7 +201,7 @@ func TestSharedRowIsRefusedAsAWhole(t *testing.T) {
 		{name: "a user's rule at the place of the other file", want: "take different sources at the same places",
 			a: row(a, "used_as: [{label: sql.statement, at: arg1}]"), b: row(b, "used_as: [{label: file.path, at: arg0}]"),
 			user: "rules:\n- rule: mine\n  pairs: [{pair: input, value_from: [{label: file.content}], used_as: [{function: a.F, at: arg0}]}]\n"},
-		{name: "a condition in one file", want: "different conditions at two uses",
+		{name: "a type condition in one file", want: "different argument_type_is conditions",
 			a: row(a, "used_as: [{label: sql.statement, at: arg0, only_when: [{fact: argument_type_is, of: arg0, types: [string]}]}]"),
 			b: row(b, "used_as: [{label: sql.statement, at: arg1}]")},
 		{name: "a check and a numeric move", want: "cannot be put on a numeric flow",

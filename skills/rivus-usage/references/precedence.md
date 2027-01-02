@@ -126,6 +126,9 @@ The same holds for rules and for model rows.
 - `cancel` applies first, then your row replaces the bundled one, then every `extend` is added. The result of several
   `extend`s is their union.
 - Uses with the same label and position and different conditions stand together: the value is used so when any one holds.
+  The exception is `argument_type_is`: the uses that one rule has at one function have the same, or none of them has it
+  (E-no-current-form, naming both lines). A rule that names the function has none. To change it, `cancel` the row and
+  write it whole.
 - `value_from: none` says that the place is not a source. An `extend` cannot add it where the row has sources, nor
   add sources where it is said (E-value-from-conflict): `cancel` the row and write it whole. A `type` or `marker` row
   cannot say it: `cancel` the row.
