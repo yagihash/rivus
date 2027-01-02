@@ -1,5 +1,23 @@
 # Changelog
 
+## [v0.6.1](https://github.com/yagihash/rivus/compare/v0.6.0...v0.6.1) - 2027-01-02
+
+### Bug Fixes
+- fix(taint): follow Rust closures in Rust only (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2550
+- fix(taint): keep a write that a held element absorbs (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2554
+- fix(taint): keep flows through a copy written back to *param (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2555
+- fix(taint): drop a field's old value a written-back copy wrote (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2557
+### Other changes
+- docs(changelog): name the released version v0.6.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2547
+- test(bench): raise rivus-bench to v0.81.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2545
+- refactor(taint): decide the alias properties of a function in one place by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2546
+- perf(taint): place a copy's destination once per source cell by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2549
+- perf(taint): keep the answers of the walk of the declared types by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2551
+- perf(taint): look once at the elements a copy cannot tell apart by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2552
+- test(bench): count a Dart late call through x$init as one edge by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2558
+- perf(ir): keep the answers of TypeCanon.Canon by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2559
+- test(bench): notice a lost call of a Dart initializer at one read by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2560
+
 ## [v0.6.0](https://github.com/yagihash/rivus/compare/v0.5.1...v0.6.0) - 2027-01-02
 
 - **Breaking:** `rivus index` now exits 4 and writes nothing when it can read none of the Go packages; before, it exited 0 and wrote an empty graph (https://github.com/yagihash/rivus/pull/2307).
