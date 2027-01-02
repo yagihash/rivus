@@ -1,0 +1,136 @@
+# fiber v2 (github.com/gofiber/fiber/v2): an HTTP framework. A handler gets a *fiber.Ctx: it is the request, and what its
+# getters return, and what the parsers fill in, comes from it (as the echo and the gin pack have it). So a Locals key that
+# nothing was kept under is taken as from the request too. Hand written rows (origin: human).
+#
+# The body is read. With the parameter of type *fiber.Ctx as the source, the getters (Params, Query, Body, Get, Cookies, ...)
+# carry it by the body, so they have no rows. The parsers fill the value they are given by reflection, which the body does not
+# show, so the value at that argument is a source. The body carries the request as well to what the program registered: the
+# route (Route), which is cut here.
+#
+# Checked: the names and parameters of the functions that have a row, in the published source of v2.0.6 to v2.52.16 (the
+# functions that a version does not have yet match nothing there); the flows, with snippets on v2.52.14, v2.40.1 and v2.20.2.
+#
+# Not sinks, on purpose: SendString, Send, Write (text/plain unless the program sets a Content-Type before, which a row cannot
+# see: c.Type("html") or c.Set, then SendString, is a gap), JSON, XML, JSONP, Render (the engine decides what is escaped; with
+# no engine the name is a path), RedirectToRoute (a route of the program), Attachment (a name in a header). RedirectBack sends
+# to the Referer when there is one, which is not a flow of the program. fiber v3 and the separate packages (websocket, jwt)
+# are not modelled.
+
+model: rivus/go/fiber
+language: go
+library:
+  module: github.com/gofiber/fiber/v2
+checked:
+  - package: github.com/gofiber/fiber/v2
+    versions: '>=2.0.6 <=2.52.16'
+    checked_with: v2.52.14
+    how: snippets
+    "on": "2027-01-02"
+entries:
+  - type: "*github.com/gofiber/fiber/v2.Ctx"
+    value_from: [{label: http.request, as: parameter}]
+  # Route() gives the route that matched, as the program registered it. With no route (the fasthttp error handler) its path is
+  # the request's, which is cut with it.
+  - function: (*github.com/gofiber/fiber/v2.Ctx).Route
+    moves: none
+    rationale: 'the route the program registered'
+  # ctx.go: these decode into the value given through github.com/gofiber/fiber/v2/internal/schema, by reflection.
+  - function: (*github.com/gofiber/fiber/v2.Ctx).BodyParser
+    value_from: [{at: arg0, label: http.request}]
+    rationale: 'the value given is filled from the request'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).CookieParser
+    value_from: [{at: arg0, label: http.request}]
+    rationale: 'the value given is filled from the request'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).ParamsParser
+    value_from: [{at: arg0, label: http.request}]
+    rationale: 'the value given is filled from the request'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).QueryParser
+    value_from: [{at: arg0, label: http.request}]
+    rationale: 'the value given is filled from the request'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).ReqHeaderParser
+    value_from: [{at: arg0, label: http.request}]
+    rationale: 'the value given is filled from the request'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).Redirect
+    used_as: [{at: arg0, label: http.redirect_location}]
+    rationale: 'the Location of the redirect'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).RedirectBack
+    used_as: [{at: arg0, label: http.redirect_location}]
+    rationale: 'the Location when there is no Referer'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).Location
+    used_as: [{at: arg0, label: http.redirect_location}]
+    rationale: 'the Location header'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).Format
+    used_as: [{at: arg0, label: html.response_body}]
+    rationale: 'written as text/html when the client asks for it: a string as it is up to v2.52.12, through html.EscapeString from v2.52.13 (a row cannot tell the versions apart, so it is kept)'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).SendFile
+    used_as: [{at: arg0, label: file.path}]
+    rationale: 'a path opened in the file system and sent'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).Download
+    used_as: [{at: arg0, label: file.path}]
+    rationale: 'a path opened in the file system and sent'
+  - function: (*github.com/gofiber/fiber/v2.Ctx).SaveFile
+    used_as: [{at: arg1, label: file.path}]
+    rationale: 'a path written in the file system'
+  - function: (*github.com/gofiber/fiber/v2.Agent).SendFile
+    used_as: [{at: arg0, label: file.path}]
+    rationale: 'a path opened in the file system and sent'
+  - function: (*github.com/gofiber/fiber/v2.Agent).SendFiles
+    used_as: [{at: varargs, label: file.path}]
+    rationale: 'paths opened in the file system and sent (with the names of the fields)'
+  - function: github.com/gofiber/fiber/v2.Get
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: (*github.com/gofiber/fiber/v2.Client).Get
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: github.com/gofiber/fiber/v2.Head
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: (*github.com/gofiber/fiber/v2.Client).Head
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: github.com/gofiber/fiber/v2.Post
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: (*github.com/gofiber/fiber/v2.Client).Post
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: github.com/gofiber/fiber/v2.Put
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: (*github.com/gofiber/fiber/v2.Client).Put
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: github.com/gofiber/fiber/v2.Patch
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: (*github.com/gofiber/fiber/v2.Client).Patch
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: github.com/gofiber/fiber/v2.Delete
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: (*github.com/gofiber/fiber/v2.Client).Delete
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address of a request'
+  - function: github.com/gofiber/fiber/v2/middleware/proxy.Do
+    used_as: [{at: arg1, label: url.request_target}]
+    rationale: 'the address that the request is passed on to'
+  - function: github.com/gofiber/fiber/v2/middleware/proxy.DoRedirects
+    used_as: [{at: arg1, label: url.request_target}]
+    rationale: 'the address that the request is passed on to'
+  - function: github.com/gofiber/fiber/v2/middleware/proxy.DoDeadline
+    used_as: [{at: arg1, label: url.request_target}]
+    rationale: 'the address that the request is passed on to'
+  - function: github.com/gofiber/fiber/v2/middleware/proxy.DoTimeout
+    used_as: [{at: arg1, label: url.request_target}]
+    rationale: 'the address that the request is passed on to'
+  - function: github.com/gofiber/fiber/v2/middleware/proxy.Forward
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address that the request is passed on to'
+  - function: github.com/gofiber/fiber/v2/middleware/proxy.DomainForward
+    used_as: [{at: arg1, label: url.request_target}]
+    rationale: 'the address that the request is passed on to'
+  - function: github.com/gofiber/fiber/v2/middleware/proxy.BalancerForward
+    used_as: [{at: arg0, label: url.request_target}]
+    rationale: 'the address that the request is passed on to'
