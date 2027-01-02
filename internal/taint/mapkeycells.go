@@ -231,8 +231,12 @@ func hasKeySeg(p string) bool {
 	return false
 }
 
-// hasElementCell reports whether the path goes through "[]" or the cell of a key of a map.
+// hasElementCell reports whether the path goes through "[]" or the cell of a key of a map, or through a part that the
+// types lack, which may be either (typedCell).
 func hasElementCell(p string) bool {
+	if unknownPartAt(p) >= 0 {
+		return true
+	}
 	for i := 0; i < len(p); {
 		seg, end := segAt(p, i)
 		if seg == "[]" || isKeySeg(seg) {

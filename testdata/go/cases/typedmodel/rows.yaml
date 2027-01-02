@@ -1,0 +1,17 @@
+# Containers whose models keep what they are given in their elements or by their keys, though their types are structs or
+# strings (typedmodel.go).
+model: migrated/testdata/go/cases/typedmodel
+language: go
+entries:
+  - function: (*example.com/cases/cases/typedmodel.bag).Put
+    moves: [{from: arg0, to: "recv[]"}]
+  - function: (*example.com/cases/cases/typedmodel.bag).Get
+    moves: [{from: "recv[]", to: result}]
+  - function: (*example.com/cases/cases/typedmodel.keyed).Put
+    moves: [{from: arg1, to: "recv[arg0]"}]
+  - function: (*example.com/cases/cases/typedmodel.keyed).Get
+    moves: [{from: "recv[arg0]", to: result}]
+  - function: (*example.com/cases/cases/typedmodel.word).Put
+    moves: [{from: arg0, to: "recv[]"}]
+  - function: (*example.com/cases/cases/typedmodel.word).Get
+    moves: [{from: "recv[]", to: result}]

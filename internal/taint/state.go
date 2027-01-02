@@ -260,7 +260,7 @@ type state struct {
 	collectCache map[Loc]cachedCollect
 	traceMemo    map[ref]traced
 	guardMemo    map[ref]guardAnswer
-	cutCache     map[string]cutPath
+	cutCache     map[cutPathKey]cutPath
 	// guarded is set once any hop of this analysis has been given guards: until then no chain has any, and guardsOfChain
 	// need not walk one
 	guarded    bool
@@ -680,7 +680,8 @@ func touches(l, p string) bool {
 
 // collect reads everything that is known about the location: the taint of
 // enclosing objects (extended to the path being read), the cell itself, and
-// everything stored below it.
+// everything stored below it. Of a part that the declared types do not have,
+// it reads the one cell where such parts are written too (typedCell).
 func (s *state) collect(l Loc) []found {
 	lp, wild := normPath(l.Path)
 	if s.opaque[l.Root] && hasIdxSeg(lp) {
@@ -704,8 +705,9 @@ func (s *state) collect(l Loc) []found {
 		// location reads: if not, the answer stands.
 		stale := false
 		idx := s.anyIdx || hasIdxSeg(lp) // the same for every entry of the log
+		beside := s.readsBeside(l.Root, lp)
 		for _, p := range s.addLog[l.Root][c.ver:ver] {
-			if touchesPathIdx(idx, lp, p) {
+			if touchesPathIdx(idx, lp, p) || beside.touched(idx, p) {
 				stale = true
 				break
 			}
@@ -719,6 +721,7 @@ func (s *state) collect(l Loc) []found {
 		}
 	}
 	out := s.collectUncached(l, lp, wild)
+	out = s.appendBeside(out, l.Root, s.readsBeside(l.Root, lp))
 	if s.collectCache == nil {
 		s.collectCache = map[Loc]cachedCollect{}
 	}
@@ -793,28 +796,37 @@ func (s *state) collectUncached(l Loc, lp string, wild bool) []found {
 	return out
 }
 
-// cutPath is what a path comes to when it is put into a cell: the path cut to the depth of the function.
+// cutPath is what a path comes to when it is put into a cell: the path cut to the depth of the function, and ended where the
+// declared types of the root rule out a step (typedCell).
 type cutPath struct {
 	norm  string // the path with the views of slices worked out (normPath)
-	path  string // norm cut to the depth k
-	trunc bool
-	k     int // the depth the cut was made at
+	path  string // the path of the cell
+	trunc bool   // path is not the whole of norm
+	k     int    // the depth the cut was made at
 }
 
-// cutOf gives the cut of p and its normalised form. A summary written to hundreds of cells puts the same few paths into
-// them again and again; the result depends on the path and the depth only, so it is kept by those. A cut that reads root has
-// to keep it by the root too.
+// cutPathKey is what the cut of a path depends on besides the depth: the path, and the type that its steps are walked down.
+type cutPathKey struct {
+	typ  ir.TypeID
+	path string
+}
+
+// cutOf gives the cut of p below root and its normalised form. A summary written to hundreds of cells puts the same few paths
+// into them again and again, so the result is kept: by the path and by the type of the root, as the same path is a part that
+// one type has and another does not.
 func (s *state) cutOf(root Root, p string) (cutPath, string) {
 	k := s.k()
-	if c, ok := s.cutCache[p]; ok && c.k == k {
+	key := cutPathKey{walkedType(root), p}
+	if c, ok := s.cutCache[key]; ok && c.k == k {
 		return c, c.norm
 	}
 	norm, _ := normPath(p)
 	c := cutPath{norm: norm, k: k}
 	c.path, c.trunc = s.trunc(root, norm, k)
+	c.path, c.trunc = s.typedCell(root, norm, c.path, c.trunc)
 	if s.cutCache == nil {
-		s.cutCache = map[string]cutPath{}
+		s.cutCache = map[cutPathKey]cutPath{}
 	}
-	s.cutCache[p] = c
+	s.cutCache[key] = c
 	return c, norm
 }

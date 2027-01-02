@@ -21,7 +21,10 @@ func (s *state) appendEnclosing(out []found, c Loc, e Elem, rest string) []found
 	}
 	// Without the bound a recursive structure would extend the path in every pass, forever.
 	root := s.paramAt(int(e.Param))
-	tp, cut := s.trunc(root, e.Path()+extendBy(e, rest), s.k())
+	joined := e.Path() + extendBy(e, rest)
+	tp, cut := s.trunc(root, joined, s.k())
+	// a part of the parameter that its declared type does not have is not an element of its own
+	tp, cut = s.typedCell(root, joined, tp, cut)
 	if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 		// the joined path has steps that are not the object's (see elemHeld)
 		if alt, ok := elemHeld(e.Path(), rest); ok {

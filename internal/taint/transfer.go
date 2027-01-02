@@ -518,8 +518,14 @@ func (s *state) convert(in *sg.Instr) {
 		case pointerLike(dst) && pointerLike(x):
 			// alias
 		case pointerLike(dst):
-			// e.g. string to []byte: the content becomes the elements
-			s.put(Loc{own(dst), pathJoin("", "[]")}, s.flatten(s.locs(x)), s.whyFn(in, "convert"))
+			// e.g. string to []byte: the content becomes the elements. A pointer has none (a value of a type
+			// parameter converted to the pointer type of its constraint): the content is a part that its type does
+			// not say
+			d := Loc{own(dst), pathJoin("", "[]")}
+			if at, end := s.typedWalk(d); end.ruledOut() {
+				d.Path = d.Path[:at] + "/" + unknownPart
+			}
+			s.put(d, s.flatten(s.locs(x)), s.whyFn(in, "convert"))
 		case s.eng.opts.CharTaint && toOtherNumber(dst, x):
 			// int(c): a number that is no character any more (-char-taint stops there)
 			fs := s.flatten(s.locs(x))
