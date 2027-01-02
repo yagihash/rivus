@@ -1,5 +1,282 @@
 # Changelog
 
+## [v0.5.2](https://github.com/yagihash/rivus/compare/v0.5.1...v0.5.2) - 2027-01-02
+
+### Features
+- feat(modelfile): let a user's model say reads_config of a function by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2262
+- feat(stats): count the sink reaches and judge them in the self-analysis by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2263
+- feat(modelfile): let a source say its value is checked from the start by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2268
+- feat(modelfile): take three more facts in only_when (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2272
+- feat(report): list and count the flows already_checked takes away by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2271
+- feat(packs): stand for Go's protobuf bodies (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2273
+- feat(rules): report text/css injection as css_injection, not xss by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2274
+- feat(modelfile): let a field: row make an assignment a sink by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2277
+- feat(packs): shipped rows for gRPC's lower packages (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2275
+- feat(taint): collect sinks inside Go dependencies, off by default by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2282
+- feat(modelfile): sinks on: return of a function assigned to a field by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2291
+- feat(taint): note, not report, a received request passed on as it is by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2292
+- feat(taint): report a made request that is sent as it is only once by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2296
+- feat(models): report ssrf where a request is sent (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2297
+- feat(cmd): add -untrusted to read Go code that is not trusted by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2305
+- feat(cmd): name the Go modules that were left out of the analysis by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2319
+- feat(load): read unread packages with the module's Go (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2318
+- feat: show the place a Go //line directive gives as directive_position by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2324
+- feat(models): follow io.Copy and WriteTo into responses (adds findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2326
+- feat(graphdb): keep directive_position in the graph file by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2328
+- feat(model): leave out model entries whose signature is not the function's by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2342
+- feat(model): leave out a Dart entry whose signature does not fit by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2345
+- feat(taint): note a write through what a Go method made by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2344
+- feat(stats): name the largest functions and warn when one grows 50% by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2375
+- feat(cli): say which -batch jobs did not share the load, and why by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2387
+- feat(model): let a move write what a function throws (to: throw) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2436
+- feat(probe): analyse targets in batches so heavy ones are cut alone by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2514
+- feat(probe): compare cut functions again trusting the callees' rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2520
+- feat(packs): bundle fiber v2 sources and sinks (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2529
+- feat(goir): list what named types that are no struct are by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2534
+- feat(probe): compare the rows of the bundled packs and count them by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2537
+### Bug Fixes
+- fix(taint): follow values assigned after a Go defer (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2265
+- fix(taint): keep fields of elements handed out of lists (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2264
+- fix(taint): find a parameter's value read back by key (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2270
+- fix(taint): keep a fixed URL host clean past url.Parse (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2278
+- fix(taint): follow a returned argument in Go (findings change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2276
+- fix(taint): note a finding whose cell widened the parts of a parameter by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2283
+- fix(sites): read argN.F by the type declaration (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2284
+- fix(taint): honor a call's own condition for dependency sinks by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2287
+- fix(taint): keep a dependency's sink the call's rows do not speak of by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2289
+- fix(models): move joined URLs field by field (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2285
+- fix(taint): no ssrf for a path or query on a URL (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2295
+- fix(taint): don't panic on a recovered value an unread function had by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2298
+- fix(taint): keep conditional_nodes when a call is applied again by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2300
+- fix(taint): treat a copy of a received request as the received one by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2301
+- fix(lastguard): remove a working tree by directory descriptors by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2303
+- fix(load): trim tool output in load messages by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2302
+- fix(cmd): write the standard error through one function by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2304
+- fix(cmd): fail an index that read no Go package, name a too old go by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2307
+- fix(cmd): say a wrong number of arguments by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2306
+- fix(cmd): write no graph file from analyze -db when nothing was built by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2312
+- fix(models): no false ssrf from the context of WithContext and Clone by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2315
+- fix(goir): report the file and line that hold the code by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2320
+- fix(models): json/xml decode writes what &x holds (may add findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2325
+- fix(taint): note pointer_alias on model and map writes through an alias by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2329
+- fix(graph): find a target by the place that a //line directive gives by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2330
+- fix(taint): no write into a map or slice held by an any (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2337
+- fix(models): more findings through fmt.Sscan, ReadFrom, bufio WriteTo by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2338
+- fix(taint): note pointer_alias on writes a called body makes by an alias by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2336
+- fix(taint): follow writes through objects Go constructors return by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2327
+- fix(taint): note pointer_alias on writes past an aliased pointer (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2343
+- fix(sigcheck): check a method of a generic alias with its type arguments by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2349
+- fix(cmd): say what a signature check left unsaid or said wrongly by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2350
+- fix(cmd): list rules with type arguments that take no effect by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2351
+- fix(cmd): use the words of the model files on stderr and in help by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2354
+- fix(model): name the file, line and function in model file errors by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2355
+- fix(taint): find writes through Go interface parameters (new findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2348
+- fix: report xss from w.Write on a writer parameter (more findings, Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2358
+- fix(taint): follow writes through a kept interface (Go, more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2359
+- fix(taint): follow writes through a returned interface (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2362
+- fix(taint): follow an alias row of an interface argument (Go, more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2364
+- fix(taint): note a write through a held value that is not told (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2365
+- fix(taint): note a row's write that may reach a response (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2367
+- fix(taint): add flows through a handed-on constructor result (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2366
+- fix(taint): note a model's write to a writer read from a variable (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2368
+- fix(taint): note a kept row writer of an object made here (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2369
+- fix(taint): note writes through a parameter's interface field (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2371
+- fix(taint): follow writes through a parameter as interface (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2378
+- fix(taint): note lost writes through made objects and joins (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2377
+- fix(taint): more findings: writes via a struct in an interface (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2382
+- fix(taint): more findings: writes through what a Go constructor handed on by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2385
+- fix(taint): note captured pointers put into a closure's argument (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2384
+- fix(taint): keep notes of unknown writes whatever order is searched (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2391
+- fix(taint): find flows through pointers that Go struct copies share by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2394
+- fix(taint): follow field pointers shared by two parameters (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2395
+- fix(taint): keep values of elements picked by == (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2397
+- fix(taint): keep fields apart when Go reads an element (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2399
+- fix(taint): follow objects shared through parameters (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2398
+- fix(taint): keep a write to a container out of what its closures captured by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2400
+- fix(taint): Go interface passed on keeps its type (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2402
+- fix(taint): see one object through two Go results (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2403
+- fix(taint): follow objects appended to a field's slice (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2405
+- fix(taint): narrow Dart calls by the made class (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2406
+- fix(taint): follow writes through asserted Go pointers (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2407
+- fix(taint): keep Dart fields apart in containers (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2396
+- fix(taint): keep fields of literal elements in Go getters (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2404
+- fix(taint): no sink in a branch constant fields never take (fewer FPs) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2409
+- fix(taint): follow writes through wrappers in Dart (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2411
+- fix(taint): follow Go map values, named arrays, boxed writers (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2413
+- fix(taint): take only the arm a constant name picks (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2415
+- fix(taint): follow writes through stored Go interfaces (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2412
+- fix(taint): keep fields apart in Dart List.add (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2410
+- fix(taint): follow writes via later Go results (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2416
+- fix(taint): see one object through two fields of a result (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2414
+- fix(taint): follow writes through Go channels (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2417
+- fix(taint): follow chained interface returns (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2418
+- fix(dart): move the cells of Map.entries, not the map (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2420
+- fix(taint): note Dart flows that are not followed by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2421
+- fix(taint): note what an own RoundTripper gets from http.Client (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2422
+- fix(taint): note a Dart value an SDK exception may carry to a catch by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2425
+- fix(taint): fewer Dart false positives on list element reads and copies by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2427
+- fix(taint): fewer findings for Dart closures that only read fields by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2428
+- fix(taint): Dart map results are elements (more found, fewer false) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2432
+- fix(model): carry strings.Replacer's new strings (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2423
+- fix(taint): keep value fields apart on Dart map copies (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2435
+- fix(taint): follow elements a Go function returns (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2434
+- fix(taint): find a Dart list's values in a lone '$x' (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2441
+- fix(taint): follow interface elements Go returns (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2438
+- fix(taint): follow Dart objects through wider types (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2440
+- fix(model): follow values in Dart SDK exceptions (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2437
+- fix(taint): keep shared fields through a wrapping function (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2442
+- fix(taint): tag kinds of values in one container (fewer findings, Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2424
+- fix(dart): follow abstract fields to their implementers (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2445
+- fix(dart): interpolate only what toString returns (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2446
+- fix(taint): follow pointers in appended struct elements (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2444
+- fix(dart): follow getters and setters of dynamic values (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2448
+- fix(taint): follow a returned field of a copied element (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2449
+- fix(dart): keep what a dynamic value's method returns (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2450
+- fix(taint): follow returns of several implementations (adds findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2451
+- fix(taint): keep kind tags across functions (fewer findings, Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2453
+- fix(taint): follow Go struct copies put in an object (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2452
+- fix(taint): follow returns of several Dart impls (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2454
+- fix(taint): follow writes through a stored field address (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2456
+- fix(taint): tag kinds in Dart too (fewer findings, Dart) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2457
+- fix(taint): follow a Go struct copy into another argument (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2459
+- fix(taint): tag kinds of Go types held by an interface (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2455
+- fix(taint): relate Go results through an interface (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2462
+- fix(taint): follow Go puts into a slice or channel (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2463
+- fix(taint): follow writes through wrapped two-result functions (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2465
+- fix(taint): keep Go kind tags through append (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2464
+- fix(taint): follow what a Go function takes out of a channel (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2466
+- fix(taint): drop values Go defer closures never see (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2470
+- fix(taint): tell appended Go elements apart by kind (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2471
+- fix(taint): overwrite via a method returning its receiver (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2472
+- fix(taint): keep values that unawaited Dart calls write late (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2475
+- fix(callgraph): resolve calls of values received by range (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2473
+- fix(taint): follow Go keyed elements past aliases (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2474
+- fix(taint): keep Dart fields apart through await (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2468
+- fix(taint): follow writes into listed fields of Go results (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2467
+- fix(taint): follow Dart puts through a wider view (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2460
+- fix(taint): follow interface writes into appended structs (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2461
+- fix(model): call the reviver of Dart's jsonDecode (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2476
+- fix(taint): note moved elements and walking pointers (notes only) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2469
+- fix(taint): follow writes through a returned element address (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2477
+- fix(taint): keep findings lost to unseen writes (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2478
+- fix(taint): overwrite a field of a Go struct held by value (fewer FPs) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2482
+- fix(taint): narrow Dart calls to an inherited method (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2481
+- fix(dart): keep fields apart through function values (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2484
+- fix(taint): keep flows through searched elements (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2483
+- fix(taint): keep flows past Dart writes that run later (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2486
+- fix(dart): keep list fields apart in a held object (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2487
+- fix(dart): keep fields of untyped elements taken out (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2488
+- fix(taint): note Go defer reads that need a panic by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2489
+- fix(taint): see more Go writes of an element's key (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2490
+- fix(dart): follow an awaited result and a map's or iterator's element into their fields (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2479
+- fix(taint): follow appended pointer fields and forwarders (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2491
+- fix(model): split element fields through Dart Future.wait (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2492
+- fix(taint): see Go writes through a read element (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2494
+- fix(taint): follow Go writes through a received value (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2497
+- fix(dart): follow writes to a kept and returned object (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2498
+- fix(dart): see late writes during an async* yield (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2500
+- fix(probe): do not report work in a private sync.Pool as missing by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2501
+- fix(taint): see Dart reads in closures given functions (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2503
+- fix(taint): see deep writes read via an inner address (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2505
+- fix(dart): follow elements taken out of untyped values (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2502
+- fix(taint): say when a Dart call gives too many function values by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2507
+- fix(taint): do not read a ruled-out arm at a join (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2508
+- fix(taint): overwrite through a returned receiver (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2511
+- fix(taint): follow a relayed branch constant (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2510
+- fix(taint): follow the order of deferred calls (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2515
+- fix(taint): stop at the limits inside the walks of the aliases by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2512
+- fix(taint): drop own-value fallbacks for non-nil args (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2516
+- fix(probe): analyse bodies without their package's own bundled rows by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2518
+- fix(taint): end the aliases of a map of any written in a descending loop by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2522
+- fix(taint): do not read k[1:] as k's constant (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2525
+- fix(taint): narrow interface calls on a field's value (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2524
+- fix(dart): follow a pattern that does not match (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2527
+- fix(taint): keep the ways to a row write's note few by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2526
+- fix(taint): narrow held-func and method-value calls (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2530
+- fix(taint): fix the operand shift of function value calls (findings change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2533
+- fix(taint): ask every call before a flow in a callee (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2536
+- fix(cmd): show user rule file paths after a second layering by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2540
+- fix(modelfile): let uses with different conditions stand together by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2541
+- fix(taint): ask copy walks only what types allow (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2539
+- fix(taint): keep parts a declared type lacks as one place (more notes) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2543
+### Dependencies
+- chore(deps): update yagihash/actions action to v0.4.2 by @renovate[bot] in https://github.com/yagihash/rivus/pull/2506
+### Other changes
+- ci: even out the four shards of cmd/rivus on a pull request by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2266
+- ci: run the xmod combos outside the batches, which cannot load them by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2269
+- refactor(cmd): split the second half out of analyzeArgs by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2288
+- refactor(taint): carry widened and guessed marks for dependency sinks by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2286
+- feat(taint): note only dependency flows widened then guessed by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2290
+- test(bench): raise rivus-bench to v0.73.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2293
+- refactor: lower the work of rivus's analysis of its own code by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2299
+- test(cmd): analyse the Sentry pack tables as shared programs by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2308
+- test(cmd): analyse the OTel metric and core tables as shared programs by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2310
+- refactor: remove the calls row fields that no model file can write by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2309
+- test(cmd): analyse the remaining OTel pack tables as shared programs by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2311
+- test(cmd): analyse the remaining pack tables as shared programs by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2313
+- test(cmd): make the Rust failure hint tests pass on any machine by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2314
+- test(cmd): run more in-process analysis tests in parallel by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2317
+- test(cmd): run in parallel the tests that start rivus as a child process by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2321
+- test(cmd): run TestScaleSynth in parallel by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2322
+- ci: rebalance the test shards of cmd/rivus from current CI times by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2323
+- ci(bench): load only the measured directions in the Go combos' batches by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2331
+- perf(rules): skip unused packs and repeated type matching at start by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2332
+- test(taint): run the slow serial tests in parallel by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2333
+- perf(cmd): make the Go standard library table only to read Go code by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2335
+- test(goir): pass the load order as an argument, run tests in parallel by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2334
+- perf(rules): read the shipped models and rules once in a process by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2339
+- perf(rules): read the shipped files of the run's languages only by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2340
+- ci(bench): move Go xmod to the dyn and async job by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2341
+- refactor(model): remove fields that nothing sets by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2346
+- refactor(model): refuse rows of flows and calls with a type by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2347
+- refactor(model): check a file's values once, where the file is read by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2352
+- refactor(model): refuse runs, role and shared_fields rows with a type by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2353
+- perf(graph): read no more than a question needs to check the file by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2356
+- perf(graphdb): index interface calls and calls with no candidate by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2357
+- test(graph): check that every index flag is in the key or says why not by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2360
+- perf(graphdb): reuse the prepared statements of the graph reads by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2361
+- perf(graphq): read the neighbours of a level of a search at once by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2363
+- ci: say why a bench job failed at the end of its log and atop its summary by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2370
+- refactor(taint): walk an asserted pointer without a recursive closure by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2372
+- test(scalecmp): compare a package variable stored into many holders by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2374
+- perf(taint): make the alias table and the global types once by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2376
+- ci(self-check): loosen the gate: fail only at +50%, no approvals by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2380
+- test(bench): keep entries of merged pull requests out of loosen.json by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2381
+- test(taint): load once in the budget and provenance tests by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2379
+- docs(report): raise rivus.result only when a reader can go wrong by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2383
+- test(taint): benchmark applying summaries by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2386
+- perf(taint): read a chain of calls once when asking what reaches a call by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2388
+- perf(taint): skip work whose answer is known when applying a summary by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2390
+- perf(taint): search a held value's copies once, not for every call by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2389
+- perf(taint): make no new reason record for an element no cell keeps by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2392
+- test(bench): raise rivus-bench to v0.74.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2393
+- test(bench): raise rivus-bench to v0.75.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2408
+- test(bench): match a go or defer sink reported at the keyword by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2419
+- test(rules): pin the outputs that name a user's rule files by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2426
+- refactor(rules): keep a user file's number in the rows of a layering by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2429
+- refactor(rules): keep a user file's number in a set's names and reasons by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2431
+- test(bench): raise rivus-bench to v0.76.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2433
+- test(ir): regenerate the dart_thrownmoves IR to fix main's CI by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2439
+- test(bench): raise rivus-bench to v0.77.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2443
+- fix(taint): see Dart writes via map.values elements (more findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2447
+- test(bench): raise rivus-bench to v0.78.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2458
+- perf(taint): do not fill a closure that is only called where it is made by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2485
+- refactor(cmd): split analyzeOnce to lighten the self-analysis by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2493
+- feat(probe): compare the bundled Go rows with the bodies and count them by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2496
+- perf(taint): read a callee's unread data once for each application by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2499
+- test(bench): raise rivus-bench to v0.79.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2504
+- fix(taint): keep interface-call guards over the limit (fewer findings) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2509
+- perf(taint): add an element once to each cell of a summary's destinations by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2517
+- refactor(taint): walk what a field of one made object may hold by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2521
+- perf(taint): place a summary's destinations once for its elements by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2523
+- ci: list the functions that grew in the self-analysis by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2528
+- refactor(taint): give the path cuts the root of the place by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2531
+- perf(taint): raise guardEpoch only when a reason changes by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2532
+- test(bench): raise rivus-bench to v0.80.0 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2535
+- perf(taint): remember where a summary has nothing to add by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2538
+- docs(skills): bring what users read up to date before the next release by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2542
+- perf(taint): keep the answers of heldBehindElem for each function by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/2544
+
 ## [v0.5.1](https://github.com/yagihash/rivus/compare/v0.5.0...v0.5.1) - 2026-12-28
 
 ### Features
