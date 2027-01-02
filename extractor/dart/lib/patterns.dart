@@ -3,7 +3,8 @@ part of 'lower.dart';
 // Patterns (Dart 3): a pattern is tests on a value, reads of its parts, and
 // the variables it binds. A test that fails goes to [fail]; the code after
 // the pattern is the code where it matched. Exhaustiveness is not reasoned
-// about: the edge for "nothing matched" stays.
+// about (but for the last case of an exhaustive switch): the edge for "nothing
+// matched" stays.
 
 extension PatternLowering on FnLower {
   void _bindVar(Object key, String name, DartType? t, int value, Pos at) {
@@ -48,6 +49,15 @@ extension PatternLowering on FnLower {
   void bindPattern(DartPattern p, int v, Blk fail) {
     if (cur == null) return;
     final at = pos(p);
+    // a test that no case below writes: the type of a variable or a wildcard, and the shape of a list, a map or a record
+    if (_canMiss(p)) {
+      final tested = switch (p) {
+        DeclaredVariablePattern(:final type) || WildcardPattern(:final type) => type?.type,
+        ListPattern() => p.requiredType,
+        _ => p.matchedValueType,
+      };
+      _test(_isType(v, typeId(tested), at), fail, at);
+    }
     switch (p) {
       case ParenthesizedPattern():
         bindPattern(p.pattern, v, fail);
@@ -141,9 +151,9 @@ extension PatternLowering on FnLower {
           bindPattern(f.pattern, part, fail);
         }
       case RecordPattern():
-        var i = 0;
-        for (final f in p.fields) {
-          final name = f.name?.name?.lexeme ?? f.effectiveName ?? positionalName(++i);
+        final names = _recordFieldNames(p);
+        for (final (i, f) in p.fields.indexed) {
+          final name = names[i];
           // typed by what the pattern matches: a value of `dynamic` is of class "other", which holds no object, and the
           // object that a record holds (`final (fs, n) = world()`) would lose what its fields hold
           final d = tmp(f.pattern.matchedValueType);
@@ -227,4 +237,69 @@ extension PatternLowering on FnLower {
       cur = ok;
     }
   }
+}
+
+/// Whether a value can fail to match [p] by a test of [p] itself (its parts have their own) where no other code writes the
+/// test: a constant, a relation, `?` and an object pattern write theirs, and a cast and `!` throw.
+bool _canMiss(DartPattern p) => _refutable(p) && !_alwaysMatches(p);
+
+/// Whether every value that [p] is given matches what [p] tests itself, by the static types.
+bool _alwaysMatches(DartPattern p) => switch (p) {
+  DeclaredVariablePattern(:final type) || WildcardPattern(:final type) => type == null || _isSubtype(p, p.matchedValueType, type.type),
+  // `[...]` takes a list of any length; any other list pattern asks for a length
+  ListPattern() => p.elements.length == 1 && p.elements.single is RestPatternElement && _isSubtype(p, p.matchedValueType, p.requiredType),
+  // a key may be absent
+  MapPattern() => false,
+  RecordPattern() => _sameShape(p, p.matchedValueType),
+  _ => true,
+};
+
+/// Whether [p] stands where a value may fail to match it and the code goes on elsewhere. Not in a declaration or an assignment
+/// (the language makes the value match, or throws), and not in the last case of an exhaustive switch, unless the failure leads
+/// to the other side of an `||`.
+bool _refutable(DartPattern p) {
+  AstNode node = p;
+  while (true) {
+    final up = node.parent;
+    if (up is LogicalOrPattern && up.leftOperand == node) return true;
+    if (up is GuardedPattern) return !_takesAllThatIsLeft(up);
+    if (up is! DartPattern && up is! PatternField && up is! MapPatternEntry && up is! RestPatternElement) return false;
+    node = up!;
+  }
+}
+
+/// Whether every value that reaches the case of [g] matches its pattern: the last case of a switch expression or of a switch on
+/// a type whose switches the language requires to be exhaustive (a guarded case there runs never, and its guard has its own edge).
+bool _takesAllThatIsLeft(GuardedPattern g) {
+  final c = g.parent;
+  final s = c?.parent;
+  if (c is SwitchExpressionCase && s is SwitchExpression) return s.cases.last == c;
+  if (c is SwitchPatternCase && s is SwitchStatement) {
+    final t = s.expression.staticType;
+    return s.members.last == c && t != null && (_typeSystem(g) as TypeSystemImpl).isAlwaysExhaustive(t);
+  }
+  return false;
+}
+
+TypeSystem _typeSystem(AstNode n) => n.thisOrAncestorOfType<CompilationUnit>()!.declaredFragment!.element.typeSystem;
+
+/// Whether every value of [from] is a value of [to]; not when one of them is not known.
+bool _isSubtype(AstNode at, DartType? from, DartType? to) =>
+    from != null && to != null && from is! InvalidType && to is! InvalidType && _typeSystem(at).isSubtypeOf(from, to);
+
+/// The names of the fields of a record pattern, as the fields of a record are named (positionalName).
+List<String> _recordFieldNames(RecordPattern p) {
+  var i = 0;
+  return [for (final f in p.fields) f.name?.name?.lexeme ?? f.effectiveName ?? positionalName(++i)];
+}
+
+/// Whether a value of [t] is a record with exactly the fields of [p].
+bool _sameShape(RecordPattern p, DartType? t) {
+  // null is no record: a nullable type does not have the shape
+  if (t is! RecordType || t.nullabilitySuffix != NullabilitySuffix.none) return false;
+  final names = {
+    for (var i = 1; i <= t.positionalFields.length; i++) positionalName(i),
+    for (final f in t.namedFields) f.name,
+  };
+  return names.length == p.fields.length && names.containsAll(_recordFieldNames(p));
 }
