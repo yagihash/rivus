@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"cmp"
+	"slices"
 	"time"
 
 	"github.com/yagihash/rivus/internal/sg"
@@ -21,6 +23,54 @@ func (e *Engine) funcCosts() []FuncCost {
 	for fn, adds := range e.addsTotal {
 		out = append(out, FuncCost{Func: fn.ID, Dep: fn.Dep, Adds: adds, Spent: e.spent[fn]})
 	}
+	return out
+}
+
+// FuncSize is what one function adds to the work and to the summaries of a run: its share of Stats.AddsTotal,
+// SummaryElems and SummarySinkReaches.
+type FuncSize struct {
+	Func               string `json:"func"`
+	Adds               int64  `json:"adds"`
+	SummaryElems       int    `json:"summary_elems"`
+	SummarySinkReaches int    `json:"summary_sink_reaches"`
+}
+
+// summarySize is what a summary counts for in Stats.SummaryElems and Stats.SummarySinkReaches.
+func summarySize(sum *Summary) (elems, sinkReaches int) {
+	for _, o := range sum.Outputs {
+		elems += len(o.Elems)
+	}
+	return elems, len(sum.Sinks)
+}
+
+// FuncSizes is the FuncSize of every function that was analysed or has a summary, the most work first (then by name).
+// Functions of one name are one row. It reads the engine after Run and changes nothing.
+func (e *Engine) FuncSizes() []FuncSize {
+	byName := map[string]*FuncSize{}
+	row := func(name string) *FuncSize {
+		r := byName[name]
+		if r == nil {
+			r = &FuncSize{Func: name}
+			byName[name] = r
+		}
+		return r
+	}
+	for fn, adds := range e.addsTotal {
+		row(fn.ID).Adds += adds
+	}
+	for _, sum := range e.summaries {
+		elems, sinks := summarySize(sum)
+		r := row(sum.Func)
+		r.SummaryElems += elems
+		r.SummarySinkReaches += sinks
+	}
+	out := make([]FuncSize, 0, len(byName))
+	for _, r := range byName {
+		out = append(out, *r)
+	}
+	slices.SortFunc(out, func(a, b FuncSize) int {
+		return cmp.Or(cmp.Compare(b.Adds, a.Adds), cmp.Compare(a.Func, b.Func))
+	})
 	return out
 }
 

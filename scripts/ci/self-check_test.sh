@@ -163,6 +163,40 @@ grep -qxF '| largest_summary_elems | 1500 `p.a\|bc::error::x[31m%` | 1000 `p.a` 
 grep -q '^::error' <<<"$out" && die "odd name: a line of its own: $out"
 n=$((n + 3))
 
+# the functions that grew: the largest increases first, a function the base lacks is "new", one that shrank or stayed is not listed, and a warning points at the table
+mkdir -p "$d/fc" "$d/fb"
+cp "$d/warn.json" "$d/fc/s.json"; cp "$d/base.json" "$d/fb/s.json"
+fn() { printf '{"func": "%s", "adds": %s, "summary_elems": %s, "summary_sink_reaches": %s}' "$@"; }
+printf '{"functions": [%s, %s, %s, %s, %s]}\n' "$(fn p.grew 500 10 1)" "$(fn p.shrank 5 10 1)" "$(fn p.same 70 10 1)" "$(fn 'p.new|`x\n::error::y' 900 10 1)" "$(fn p.small 11 10 1)" >"$d/fc/self-funcs.json"
+printf '{"functions": [%s, %s, %s, %s]}\n' "$(fn p.grew 100 10 1)" "$(fn p.shrank 50 10 1)" "$(fn p.same 70 10 1)" "$(fn p.small 10 30 1)" >"$d/fb/self-funcs.json"
+out=$($S "$d/fc/s.json" "$d/fb/s.json") || die "grew: $out"
+got=$(sed -n '/^| adds: function/,/^$/p' "$d/fc/self-check.md")
+[ "$got" = '| adds: function | this PR | base | increase |
+|---|---|---|---|
+| `p.new\|x::error::y` | 900 | new | +900 |
+| `p.grew` | 500 | 100 | +400 |
+| `p.small` | 11 | 10 | +1 |' ] || die "grew: adds rows: $got"
+got=$(sed -n '/^| summary_elems: function/,/^$/p' "$d/fc/self-check.md")
+[ "$got" = '| summary_elems: function | this PR | base | increase |
+|---|---|---|---|
+| `p.new\|x::error::y` | 10 | new | +10 |' ] || die "grew: elems rows: $got"
+grep -qF -- '- WARN: summary_elems grew' <<<"$out" && grep -qF 'The table "Functions that grew the most" of this report lists them.' <<<"$out" && grep -qF '<summary>Functions that grew the most</summary>' <<<"$out" || die "grew: the warning does not point at the table: $out"
+n=$((n + 1))
+# only ten rows; nothing grew is said
+jq -n '{functions: [range(12) | {func: "p.f\(100 + .)", adds: (. + 1), summary_elems: 1, summary_sink_reaches: 1}]}' >"$d/fc/self-funcs.json"
+jq -n '{functions: [range(12) | {func: "p.f\(100 + .)", adds: 0, summary_elems: 1, summary_sink_reaches: 1}]}' >"$d/fb/self-funcs.json"
+out=$($S "$d/fc/s.json" "$d/fb/s.json") || die "ten: $out"
+[ "$(grep -c '^| `p\.f' <<<"$out")" = 10 ] && grep -qF '| `p.f111` | 12 | 0 | +12 |' <<<"$out" && ! grep -qF 'p.f101`' <<<"$out" && grep -qxF 'No function grew in summary_elems.' <<<"$out" || die "ten: $out"
+n=$((n + 1))
+# no per-function file in the base, a broken one, or none here: said, and no failure
+rm "$d/fb/self-funcs.json"
+want 0 "the base has no per-function numbers" "grew: old base" $S "$d/fc/s.json" "$d/fb/s.json"
+printf '{"functions": [{"func": 1}]}' >"$d/fb/self-funcs.json"
+want 0 "the base has no per-function numbers" "grew: broken base" $S "$d/fc/s.json" "$d/fb/s.json"
+want 0 "the base has no per-function numbers" "grew: no base at all" $S "$d/fc/s.json"
+rm "$d/fc/self-funcs.json"
+want 0 "this run has no per-function numbers" "grew: no file here" $S "$d/fc/s.json" "$d/fb/s.json"
+
 # test.sh self-check with a fake gh and git: the base run of the commit is not there, the previous successful main run is used; the mismatch of the bases is logged
 mkdir -p "$d/bin"
 cat >"$d/bin/gh" <<'GH'

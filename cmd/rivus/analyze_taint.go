@@ -126,6 +126,12 @@ func (o *analyzeOpts) runTaint(stop *memoryStop, opts taint.Options, graph *sg.P
 			sayf("rivus: %s: %v\n", from, err)
 		}
 	}
+	// Internal, for the self-analysis in CI: what each function adds to the work and the summaries (no flag, not in -h)
+	if p := os.Getenv(funcSizesEnv); p != "" {
+		if err := writeFuncSizes(p, eng.FuncSizes()); err != nil {
+			sayf("rivus: %s: %v\n", funcSizesEnv, err)
+		}
+	}
 	// Internal, for the check that the graph does not change: the summaries of every function, one line each (no flag, not in -h)
 	if p := os.Getenv("RIVUS_INTERNAL_SUMMARY_DUMP"); p != "" {
 		if f, err := os.Create(p); err != nil {
