@@ -15,7 +15,8 @@ import (
 // are what the sink accepts, and the checks that a rule names are what the sanitizers neutralise. A rule is about a use by
 // the label of the use, or by naming the function and the place; a function so named that no row is about gets its sinks
 // from the rule set of the rule file. A use is at an argument, a named argument, the variadic arguments, the receiver,
-// or a part of an argument or of the receiver (lower_places.go). The conditions of a use are those of the sink (lower_conditions.go).
+// or a part of an argument or of the receiver (lower_places.go). The conditions of a use are those of the sink (lower_conditions.go);
+// uses with different conditions make sinks of their own (sinksOf).
 //
 // The analysis makes one site of the sinks of a call that are of one category, and one of the sinks of several categories
 // that are at the same positions, and takes their sources together. So a rule has to take the same sources at every
@@ -330,28 +331,45 @@ func (lw *lowering) namedSinks(file FileID) {
 	}
 }
 
+// useGroup are the uses of one rule at a function that have the same conditions: one sink.
+type useGroup struct {
+	at    map[sinkPlace]accepted // the sources at each place that a use is at
+	from  RowPart                // whose rationale the sink has, and where its errors are
+	rule  RowPart                // whose file the sink is of
+	when  conditions             // of every use
+	ofRow bool                   // a use of a row of the function is among them
+}
+
+// otherType refuses two uses of a rule whose argument_type_is differ. The error is at the user's of the two.
+func (lw *lowering) otherType(function, rule string, first, second RowPart) {
+	here, there := second, first
+	if here.File.Bundled && !there.File.Bundled {
+		here, there = first, second
+	}
+	what := fmt.Sprintf("used_as: rule %q has different argument_type_is conditions at two uses of %s", rule, function)
+	if here.Ref != there.Ref {
+		what += fmt.Sprintf(": this one and the one at %s:%d", there.File.Name, there.Line)
+	}
+	lw.refuse(Error{CodeNoCurrentForm, here.File.Name, here.Line, what,
+		fmt.Sprintf("`cancel` %s and write its row whole, with the same argument_type_is on all its uses of the rule (a rule that names %s has none)", function, function)})
+}
+
 type madeSink struct {
 	model.Sink
 	from RowPart // whose rationale it has, and where its errors are
 }
 
-// sinksOf makes one sink for each rule that the uses of a function are of.
+// sinksOf makes the sinks of each rule that the uses of a function are of: one for each set of facts that the uses have
+// (`not_when`, and `only_when` but for argument_type_is). The sinks of a rule at a call are one site, and a use holds
+// where its sink is not taken away, so uses with different facts stand together: any one of them is enough.
 func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
-	type ofRule struct {
-		at     map[sinkPlace]accepted // the sources at each place that a use is at
-		from   RowPart
-		rule   RowPart    // whose file the sink is of
-		when   conditions // of every use
-		refuse bool
-		ofRow  bool // a use of a row of the function is among them
-	}
 	// the uses at a return are a sink apart from those of an assignment
 	type ruleID struct {
 		id       string
 		onReturn bool
 	}
 	var ids []ruleID
-	byID := map[ruleID]*ofRule{}
+	byID := map[ruleID][]*useGroup{}
 	if lw.l.options.NoBundledSourcesSinks {
 		// a use stays where the user says it, or the rule's side of it: the place of a bundled one is not added to a sink
 		uses = slices.DeleteFunc(slices.Clone(uses), func(u ruledAt) bool { return u.part.File.Bundled && u.rule.File.Bundled })
@@ -368,60 +386,74 @@ func (lw *lowering) sinksOf(function string, uses []ruledAt) []madeSink {
 			continue
 		}
 		id := ruleID{u.by.rule.ID, u.onReturn}
-		x := byID[id]
-		if x == nil {
-			x = &ofRule{at: map[sinkPlace]accepted{}, from: u.part, when: u.when}
-			byID[id] = x
+		groups, ok := byID[id]
+		if !ok {
 			ids = append(ids, id)
 		}
-		x.from, x.rule = preferUser(x.from, u.part), preferUser(x.rule, u.rule)
-		x.ofRow = x.ofRow || u.ofRow
-		if !reflect.DeepEqual(x.when, u.when) {
-			// the analysis reads the type condition of the sinks of one category at a call from one of them; a difference in
-			// any condition is refused, to keep one sink for each rule
-			lw.no(u.part.Ref, "used_as", fmt.Sprintf("rule %q has different conditions at two uses of one function", id.id))
+		// the analysis reads the type condition of a site from one of its sinks, so all the sinks of a rule have the same
+		if ok && !reflect.DeepEqual(groups[0].when.argType, u.when.argType) {
+			lw.otherType(function, id.id, groups[0].from, u.part)
 			continue
 		}
-		if old, ok := x.at[at]; ok {
+		i := slices.IndexFunc(groups, func(g *useGroup) bool { return reflect.DeepEqual(g.when, u.when) })
+		if i < 0 {
+			i = len(groups)
+			groups = append(groups, &useGroup{at: map[sinkPlace]accepted{}, from: u.part, when: u.when})
+			byID[id] = groups
+		}
+		g := groups[i]
+		g.from, g.rule = preferUser(g.from, u.part), preferUser(g.rule, u.rule)
+		g.ofRow = g.ofRow || u.ofRow
+		if old, ok := g.at[at]; ok {
 			a = lw.together(old, a)
 		}
-		x.at[at] = a
+		g.at[at] = a
 	}
 	var out []madeSink
 	for _, id := range ids {
-		x := byID[id]
-		places := slices.SortedFunc(maps.Keys(x.at), comparePlaces)
-		all, atEvery := x.at[sinkPlace{base: BaseArgs, index: -1, onReturn: id.onReturn}]
-		if !atEvery {
-			all = x.at[places[0]]
-		}
-		for _, p := range places {
-			// every argument takes the sources of `args` and its own; else each place takes the same ones. The receiver is
-			// no argument: `args` gives it nothing.
-			of := x.at[p]
-			if atEvery && p.base != BaseRecv {
-				of = lw.together(all, of)
+		var taken []string // the sources of the first sink of the rule
+		for i, x := range byID[id] {
+			places := slices.SortedFunc(maps.Keys(x.at), comparePlaces)
+			all, atEvery := x.at[sinkPlace{base: BaseArgs, index: -1, onReturn: id.onReturn}]
+			if !atEvery {
+				all = x.at[places[0]]
 			}
-			x.refuse = x.refuse || !slices.Equal(of.labels, all.labels)
+			if i == 0 {
+				taken = all.labels
+			}
+			if !slices.Equal(taken, all.labels) {
+				lw.no(x.from.Ref, "used_as", fmt.Sprintf("rule %q takes different sources at two uses of %s that have different conditions", id.id, function))
+				break
+			}
+			refuse := false
+			for _, p := range places {
+				// every argument takes the sources of `args` and its own; else each place takes the same ones. The receiver is
+				// no argument: `args` gives it nothing.
+				of := x.at[p]
+				if atEvery && p.base != BaseRecv {
+					of = lw.together(all, of)
+				}
+				refuse = refuse || !slices.Equal(of.labels, all.labels)
+			}
+			if refuse {
+				lw.no(x.from.Ref, "used_as", fmt.Sprintf("rule %q takes different sources at two places of one function", id.id))
+				break
+			}
+			s, why := sinkAt(places)
+			if why != "" {
+				lw.no(x.from.Ref, "used_as.at", why)
+				continue
+			}
+			s.Provenance, s.Symbol, s.Category, s.Accepts = lw.origin(x.from), function, id.id, all.labels
+			if s.OnReturn {
+				s.Where = fmt.Sprintf("%s:%d", x.from.File.Name, x.from.Line)
+			}
+			s.Origin, s.OfRow = lw.origin(x.rule).Origin, x.ofRow
+			// from is a user's where any use is
+			s.UsersUse = s.Origin == model.OriginBuiltin && !x.from.File.Bundled
+			x.when.set(&s)
+			out = append(out, madeSink{s, x.from})
 		}
-		if x.refuse {
-			lw.no(x.from.Ref, "used_as", fmt.Sprintf("rule %q takes different sources at two places of one function", id.id))
-			continue
-		}
-		s, why := sinkAt(places)
-		if why != "" {
-			lw.no(x.from.Ref, "used_as.at", why)
-			continue
-		}
-		s.Provenance, s.Symbol, s.Category, s.Accepts = lw.origin(x.from), function, id.id, all.labels
-		if s.OnReturn {
-			s.Where = fmt.Sprintf("%s:%d", x.from.File.Name, x.from.Line)
-		}
-		s.Origin, s.OfRow = lw.origin(x.rule).Origin, x.ofRow
-		// from is a user's where any use is
-		s.UsersUse = s.Origin == model.OriginBuiltin && !x.from.File.Bundled
-		x.when.set(&s)
-		out = append(out, madeSink{s, x.from})
 	}
 	// Of the categories at the same positions, the first one names the finding and decides whether it has the note of
 	// an escaping function, so a category that has the note goes first.
