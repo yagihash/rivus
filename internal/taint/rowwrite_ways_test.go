@@ -98,6 +98,24 @@ func mixed(a *Big, w io.Writer) {
 		fmt.Fprintf(&b, "\tput2(strings.TrimSpace(a.f%d), w)\n", i)
 	}
 	fmt.Fprintf(&b, "\tput2(a.f%d, w)\n}\n\nfunc ServeMixed(rw http.ResponseWriter, r *http.Request) {\n\tmixed(&Big{f%d: r.FormValue(\"q\")}, rw)\n}\n\n", last, last)
+	b.WriteString(`// captured writes more captured values than are kept apart, through a function that is given the closure: a read of the
+// whole closure leaves out what it captured, so the ways are not made one of it.
+func put3(v string, w io.Writer) {
+	json.NewEncoder(bufio.NewWriter(w)).Encode(v)
+}
+
+func call(f func()) { f() }
+
+func ServeCaptured(rw http.ResponseWriter, r *http.Request) {
+`)
+	for i := range maxOutElems + 1 {
+		fmt.Fprintf(&b, "\tv%d := r.FormValue(\"q\")\n\tif r == nil {\n\t\tv%d = \"\"\n\t}\n", i, i)
+	}
+	b.WriteString("\tcall(func() {\n")
+	for i := range maxOutElems + 1 {
+		fmt.Fprintf(&b, "\t\tput3(v%d, rw)\n", i)
+	}
+	b.WriteString("\t})\n}\n\n")
 	b.WriteString(`func ServeDump(rw http.ResponseWriter, r *http.Request) {
 	dump(&Big{}, &Big{f7: r.FormValue("q")}, rw)
 }
@@ -134,8 +152,8 @@ func TestRowWriteWaysAreBounded(t *testing.T) {
 					noted++
 				}
 			}
-			if noted != 3 {
-				t.Errorf("notes of the writes: %d, want 3 (the command tree, put and put2, not few)", noted)
+			if noted != 4 {
+				t.Errorf("notes of the writes: %d, want 4 (the command tree, put, put2 and put3, not few)", noted)
 			}
 			t.Logf("sink reaches: %d, largest %d", res.Stats.SummarySinkReaches, res.Stats.LargestSinkReaches)
 			if res.Stats.SummarySinkReaches == 0 || res.Stats.LargestSinkReaches > 3*maxOutElems {
