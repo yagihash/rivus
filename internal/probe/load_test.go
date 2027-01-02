@@ -27,6 +27,23 @@ func TestRowsOfAnyMajorAreProbedForTheMajorsThatAreRequired(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// a module with a vendor directory, where the go command does not list all modules by default
+	vendored := t.TempDir()
+	for name, data := range map[string]string{
+		"go.mod":             "module example.com/m\n\ngo 1.27\n\nrequire example.com/lib/v3 v3.0.0\n\nreplace example.com/lib/v3 => " + filepath.Join(dir, "lib") + "\n",
+		"vendor/modules.txt": "# example.com/lib/v3 v3.0.0 => " + filepath.Join(dir, "lib") + "\n## explicit; go 1.27\n",
+	} {
+		path := filepath.Join(vendored, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := expandMajors(context.Background(), vendored, map[string][]string{"example.com/lib/v*/p": {"example.com/lib/v*/p.F"}}); err != nil || got["example.com/lib/v3/p"] == nil {
+		t.Errorf("vendored: %q, %v", got, err)
+	}
 	got, err := expandMajors(context.Background(), dir, map[string][]string{
 		"example.com/lib/v*/p":    {"example.com/lib/v*/p.F"},
 		"example.com/absent/v*/p": {"example.com/absent/v*/p.F"},

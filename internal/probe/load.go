@@ -22,7 +22,7 @@ func expandMajors(ctx context.Context, dir string, symbols map[string][]string) 
 		var majors []string
 		if model.HasMajorWildcard(pkg) {
 			if mods == nil {
-				list, err := goenv.Env{}.Command(ctx, dir, "list", "-m", "-f", "{{.Path}}", "all").Output()
+				list, err := goenv.Env{}.Command(ctx, dir, "list", "-mod=readonly", "-m", "-f", "{{.Path}}", "all").Output()
 				if err != nil {
 					return nil, fmt.Errorf("probe: go list -m all: %w", err)
 				}
