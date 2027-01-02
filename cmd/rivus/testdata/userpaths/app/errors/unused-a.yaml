@@ -1,0 +1,9 @@
+model: example/unused-a
+language: go
+labels:
+  checks: [{name: example/check.a, means: "hexadecimal of a fixed length"}]
+entries:
+- extend: os.ReadFile
+  add: {value_from: [{label: file.content, at: result0}]}
+- extend: os.Getenv
+  add: {value_from: [{label: file.content, at: result, already_checked: [{label: example/check.a, guaranteed_by: "a: never put on"}]}]}

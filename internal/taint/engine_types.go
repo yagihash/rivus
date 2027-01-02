@@ -230,6 +230,7 @@ type Engine struct {
 	consts      *fieldConsts
 	objectsOnce sync.Once // objects is made when first asked for (fieldguards.go)
 	objects     *fieldAnswers
+	heldNevers  heldNeverAnswers
 	builtOnce   sync.Once // built is made when first asked for (builttype.go)
 	built       *builtTypes
 

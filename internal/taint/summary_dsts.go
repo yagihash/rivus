@@ -15,6 +15,7 @@ type dstList struct {
 	// before rel; nil where there is none
 	elems map[Loc]bool
 	rel   string // what under put after each destination
+	id    int    // nothingMemo.id plus one; 0 until asked for
 }
 
 // element says whether l, one of locs, is reached through an element that a call returned.
