@@ -20,6 +20,12 @@ String memberKey(Element base) {
   return name;
 }
 
+/// The field that [el] reads, when it is an instance field with storage that is set once: `final` and not `late`.
+FieldElement? _setOnce(Element? el) {
+  final v = el is PropertyAccessorElement && el.isOriginVariable ? el.variable : el;
+  return v is FieldElement && !v.isStatic && v.isFinal && !v.isLate && !v.isAbstract && !v.isExternal ? v : null;
+}
+
 /// The identity of a class across analysis contexts: `-C` at the parent of several packages makes one context for each,
 /// and the element of the same class in two of them is two objects (`==` is false), so a class is compared by its
 /// library URI and its name (the same as the type IDs of the stream).
@@ -133,9 +139,47 @@ class Program {
   /// implicit `super()`), and the class that holds that constructor. When that class is read, both are written out even
   /// if nothing is in them: the call is a call that the source makes, and it must have a callee to go to.
   final implicitSuperCtors = <(String ctor, String superCtor, String superClass)>[];
-  /// The variables of the library, the static fields and the `late` fields whose initializer calls something: reading one
+  /// The variables of the library and the static fields whose initializer calls something: reading one
   /// runs the initializer, at a place that the reader does not say (see `_lazyInitCall`).
   final lazyInits = <String>{};
+  /// The `late` instance fields with an initializer, by name: each has a function (`x$init`) that a read of it calls.
+  final _lateFields = <String, List<MethodImpl>>{};
+
+  /// The `late` fields whose initializer gives the same value whenever it runs (a literal, or a read of a field that is
+  /// set once: [_setOnce]), with the field that it reads: the constructor runs it.
+  final _sameAlways = <FieldElement, FieldElement?>{};
+
+  void noteLateField(FieldElement fe, Expression init) {
+    var e = init;
+    if (e is PropertyAccess && e.target is ThisExpression) e = e.propertyName;
+    final read = e is SimpleIdentifier ? _setOnce(e.element) : null;
+    final literal = e is BooleanLiteral || e is IntegerLiteral || e is DoubleLiteral || e is NullLiteral || e is SimpleStringLiteral || e is ListLiteral && e.elements.isEmpty || e is SetOrMapLiteral && e.elements.isEmpty;
+    // (a mixin's fields are run by a constructor of another class, which may be in another file: they stay functions)
+    if (fe.enclosingElement is ClassElement && (literal || read != null)) _sameAlways[fe] = read;
+    final cls = fe.enclosingElement;
+    final g = fe.getter;
+    if (cls is InterfaceElement && g != null) (_lateFields[fe.name ?? ''] ??= []).add(MethodImpl(cls, '${symbolOf(fe)}\$init', g));
+  }
+
+  /// The id of the function of the initializer of [fe], null when it is no `late` field with one that was read.
+  String? lateInit(FieldElement fe) {
+    if (fe.isStatic || !fe.isLate || runByConstructor(fe)) return null;
+    final id = '${symbolOf(fe)}\$init';
+    return (_lateFields[fe.name ?? ''] ?? const []).any((m) => m.id == id) ? id : null;
+  }
+
+  bool runByConstructor(FieldElement fe) {
+    if (!_sameAlways.containsKey(fe)) return false;
+    final g = _sameAlways[fe]?.getter;
+    // a subclass that overrides the field that is read makes it a call
+    return g == null || !overriddenAccessors.contains(funcId(g));
+  }
+
+  /// The ones that a read of `d.name` of a `dynamic` value may run (the receivers as for [dynamicCandidates]).
+  List<MethodImpl> lateInitCandidates(String name, LibraryElement? from, Set<InterfaceElement>? receivers) => [
+        for (final impl in _lateFields[name] ?? const <MethodImpl>[])
+          if (!runByConstructor((impl.el as PropertyAccessorElement).variable as FieldElement) && (!name.startsWith('_') || impl.el?.library == from) && (receivers == null || receivers.any((r) => _reaches(r, impl, name)))) impl,
+      ]..sort((a, b) => a.id.compareTo(b.id));
 
   /// Closes [ctorsOut] over [ctorCalls]: a constructor that calls one that is written out is written out.
   void closeCtors() {

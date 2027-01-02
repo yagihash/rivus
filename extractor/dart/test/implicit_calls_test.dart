@@ -108,7 +108,8 @@ void main() {
         'void main() { f(C(), []); }\n');
     expect(c['f'], contains('?lazy\$init'));
     expect(c['f'], contains('?C.s\$init'));
-    expect(c['f'], contains('?C.l\$init'));
+    // the initializer of a `late` field is a function of the object, which the read calls
+    expect(c['f'], contains('C.l\$init'));
     expect(c['f'], isNot(contains('?plain\$init')));
     expect(c['f'], contains('?Iterable.iterator'));
   }, timeout: const Timeout(Duration(minutes: 2)));

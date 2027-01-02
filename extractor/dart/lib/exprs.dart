@@ -238,7 +238,25 @@ int? _implicitToString(FnLower f, int value, DartType? t, StringInterpolation e)
   return _call(f, m, value, const [], m.returnType, e, f.pos(e), recvClass: cls);
 }
 
-/// Reading a variable of the library, a static field or a `late` field whose initializer calls something runs the initializer, at the first read:
+/// Reads the field [name] of [base], which [field] declares. A `late` field with an initializer runs it at the first read, with
+/// what the program holds then: its function (`x$init`, [_lateInitLower]) is called at every read, and the value is what the field
+/// holds or what the call gives (which read is the first one is not known).
+int fieldRead(FnLower f, FieldElement? field, int base, String name, DartType? t, Pos at, Pos loadAt, [Map<String, Object?> more = const {}]) {
+  final init = field == null ? null : f.prog.lateInit(field);
+  int? made;
+  if (init != null) {
+    made = f.tmp(t);
+    f.emit('call', dsts: [made], args: [base], at: at, more: {
+      'callee': {'kind': 'static', 'func': init}
+    });
+    f.mayThrow();
+  }
+  final d = f.tmp(t);
+  f.emit('field_load', dsts: [d], args: [base], at: loadAt, more: {'field': name, ...more});
+  return made == null ? d : _either(f, name, t, at, [() => made!, () => d]);
+}
+
+/// Reading a variable of the library or a static field whose initializer calls something runs the initializer, at the first read:
 /// what it runs is the function of the initializer (`x$init`), which the code of the reader does not name. A call at the read that
 /// no code is chosen for says so (the graph counts it as unresolved), as the reader would not know.
 void _lazyInitCall(FnLower f, Element variable, Pos at) {
@@ -310,8 +328,13 @@ int _recordField(FnLower f, int base, String name, DartType? t, Pos at) {
 /// would reach (Program.dynamicCandidates), of the accessors of the name.
 List<MethodImpl> _dynamicAccessors(FnLower f, String name, AstNode n, {required bool write}) {
   final target = _receiverOf(n);
-  return f.prog.dynamicCandidates(write ? '$name=' : name, write ? 1 : 0, const [], f.unit.unit.declaredFragment?.element,
-      target == null ? null : dynamicReceiverClasses(target), accessor);
+  final from = f.unit.unit.declaredFragment?.element;
+  final receivers = target == null ? null : dynamicReceiverClasses(target);
+  return [
+    ...f.prog.dynamicCandidates(write ? '$name=' : name, write ? 1 : 0, const [], from, receivers, accessor),
+    // a read of a `late` field runs its initializer, as a getter would be run
+    if (!write) ...f.prog.lateInitCandidates(name, from, receivers),
+  ];
 }
 
 Instr _callAccessors(FnLower f, String name, List<MethodImpl> cands, List<int> dsts, List<int> args, Pos at) {
@@ -354,9 +377,7 @@ int _either(FnLower f, String name, DartType? t, Pos at, List<int Function()> wa
   for (var i = 0; i < ways.length; i++) {
     Blk? rest;
     if (i < ways.length - 1) {
-      final either = f.local('', null);
-      f.out.locals[either] = Local('', 'dart:core#bool', 'bool');
-      f.emit('binop', dsts: [either], args: [f.nilConst(Pos.none), f.constant('string', name, null, Pos.none)], at: Pos.none, more: {'operator': 'is'});
+      final either = f.unknown(name);
       final way = f.newBlock();
       rest = f.newBlock();
       f.branch(either, way, rest, Pos.none);
@@ -404,14 +425,11 @@ int _readMember(FnLower f, Element? el, int? base, AstNode n, DartType? t, Pos a
         return _call(f, g, base, const [], t, n, at, isGetter: true);
       }
       final b = base ?? f.readVar(thisKey, null, at);
-      if (target.isLate) _lazyInitCall(f, target, at);
-      final d = f.tmp(t);
       final p = f.unit.fieldPos(n, at.offset);
       final operator = erasedSlot(target.type, t)
           ? 'erased'
           : (g == null || !f.prog.storedGetters.contains(funcId(g)) ? 'open' : null);
-      f.emit('field_load', dsts: [d], args: [b], at: p, more: {'field': target.name ?? '', if (operator != null) 'operator': operator});
-      return d;
+      return fieldRead(f, target, b, target.name ?? '', t, at, p, {if (operator != null) 'operator': operator});
     case TopLevelVariableElement():
       return _globalLoad(f, target, t, at);
     case PropertyAccessorElement():
@@ -1527,33 +1545,47 @@ int _cascade(FnLower f, CascadeExpression e) {
 
 // --- closures -------------------------------------------------------------
 
-int lowerClosure(FnLower f, FunctionExpression fe, {String? name, Object? selfKey}) {
+/// A function inside the function [f] for the code [node], lowered by [body]: it takes what it uses of [f] as it is lowered.
+(String, FnLower) _nested(FnLower f, AstNode node, void Function(FnLower child, Pos at) body) {
   final id = '${f.out.id}\$${f.nextClosure()}';
   final out = FuncOut(id)
     ..symbol = ''
     ..dep = f.out.dep; // a closure of a dependency is a function of the dependency
-  out.pos = f.pos(fe);
-  out.end = f.unit.at(fe.end);
+  out.pos = f.pos(node);
+  out.end = f.unit.at(node.end);
   final child = FnLower(f.prog, f.unit, out, parent: f, cells: f.cells, assigned: f.assigned);
-  if (selfKey != null) {
-    child.selfKey = selfKey;
-    child.selfFunc = id;
+  body(child, out.pos);
+  f.unit.funcTexts(id, node);
+  f.prog.out.func(out);
+  return (id, child);
+}
+
+/// The closure of [id] as a value, holding what [captures] are where this is emitted.
+int _makeClosure(FnLower f, String id, List<Object> captures, DartType? t, Pos at) {
+  final d = f.tmp(t);
+  final args = <int>[];
+  for (final key in captures) {
+    final l = f._lookup(key, null, wantCell: false);
+    if (l != null) args.add(l);
   }
+  f.emit('make_closure', dsts: [d], args: args, at: at, more: {'func': id});
+  return d;
+}
+
+int lowerClosure(FnLower f, FunctionExpression fe, {String? name, Object? selfKey}) {
   final params = <(Object, String, DartType?)>[];
   final fel = fe.declaredFragment?.element;
   for (final p in fel == null ? const <FormalParameterElement>[] : orderedParams(fel)) {
     params.add((p, p.name ?? '', p.type));
   }
-  child.lowerBody(params: params, body: fe.body, at: out.pos);
-  f.unit.funcTexts(id, fe);
-  f.prog.out.func(out);
-  final d = f.tmp(fe.staticType);
-  final args = <int>[];
-  for (final key in child.captures) {
-    final l = f._lookup(key, null, wantCell: false);
-    if (l != null) args.add(l);
-  }
-  f.emit('make_closure', dsts: [d], args: args, at: out.pos, more: {'func': id});
+  final (id, child) = _nested(f, fe, (child, at) {
+    if (selfKey != null) {
+      child.selfKey = selfKey;
+      child.selfFunc = child.out.id;
+    }
+    child.lowerBody(params: params, body: fe.body, at: at);
+  });
+  final d = _makeClosure(f, id, child.captures, fe.staticType, f.pos(fe));
   f.prog.funcTypes.func(id, fe.staticType, f.unit.unit.declaredFragment?.element);
   return d;
 }
