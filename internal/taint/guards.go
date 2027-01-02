@@ -24,6 +24,9 @@ const maxGuards = 4
 //
 // There are at most maxGuards of those too: first the ones that a caller of the function can still decide (no Call), in
 // the order of the keys.
+//
+// The guards of a field (fieldguards.go) take only the room that the others leave, so none of the others is pushed out
+// by them, and their loss is not told: without one a candidate stays connected. The lists are not written to.
 func capGuards(over bool, lists ...[]Guard) ([]Guard, bool) {
 	if !over {
 		all := unionGuards(lists...)
@@ -32,11 +35,16 @@ func capGuards(over bool, lists ...[]Guard) ([]Guard, bool) {
 		}
 		lists = [][]Guard{all}
 	}
-	var open, given []Guard
+	var open, given, fieldOpen, fieldGiven, branches []Guard
 	for _, l := range lists {
 		for _, g := range l {
 			switch {
 			case g.disp == nil:
+				branches = append(branches, g)
+			case g.disp.field != "" && g.Call == nil:
+				fieldOpen = append(fieldOpen, g)
+			case g.disp.field != "":
+				fieldGiven = append(fieldGiven, g)
 			case g.Call == nil:
 				open = append(open, g)
 			default:
@@ -46,7 +54,18 @@ func capGuards(over bool, lists ...[]Guard) ([]Guard, bool) {
 	}
 	open, given = unionGuards(open), unionGuards(given)
 	kept := append(slices.Clip(open), given...)
-	return unionGuards(kept[:min(len(kept), maxGuards)]), true
+	// all but the field guards fit: none was too many
+	if !over && len(kept)+len(unionGuards(branches)) <= maxGuards {
+		kept = append(kept, unionGuards(branches)...)
+	} else {
+		over, kept = true, kept[:min(len(kept), maxGuards)]
+	}
+	for _, g := range append(unionGuards(fieldOpen), unionGuards(fieldGiven)...) {
+		if len(kept) < maxGuards {
+			kept = append(kept, g)
+		}
+	}
+	return unionGuards(kept), over
 }
 
 // Guard is a branch condition that decides whether a flow happens, and that
@@ -83,6 +102,9 @@ type Guard struct {
 type dispatchSpec struct {
 	recv string
 	all  []string
+	// field is set beside recv when the receiver is read from a field of the parameter, not the parameter itself: recv is
+	// then the type that the field holds (fieldguards.go).
+	field string
 	// heirs are the classes that declare no such method and run the one of recv (ir.Callee.Inherit); all has them too.
 	heirs []string
 	// fnID is set instead of recv for a call of a function value: the flow went
@@ -179,7 +201,7 @@ func (g Guard) key() string {
 func (g Guard) computeKey() string {
 	k := g.condKey() + "|" + strconv.FormatBool(g.Polarity)
 	if g.disp != nil {
-		k += "|dispatch|" + g.disp.recv + strings.Join(g.disp.heirs, ",") + g.disp.fnID + g.disp.env + strings.Join(g.disp.ids, ",")
+		k += "|dispatch|" + g.disp.field + "|" + g.disp.recv + strings.Join(g.disp.heirs, ",") + g.disp.fnID + g.disp.env + strings.Join(g.disp.ids, ",")
 		for _, p := range g.Params { // the guards that liftDispatch makes differ only in the parameter
 			k += "|" + strconv.Itoa(p)
 		}
@@ -643,6 +665,7 @@ type callInfo struct {
 	written  bool // argv are the operands of the call as written (callCtx.written)
 	consts   *fieldConsts
 	built    *builtTypes
+	fields   *fieldAnswers
 }
 
 // callKey is one callee of one call instruction.
@@ -682,7 +705,7 @@ func sameArg(a, b *sg.Value) bool {
 }
 
 func (s *state) newCallInfo(cc *callCtx, argv []*sg.Value) *callInfo {
-	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil, consts: s.eng.fieldConsts(), built: s.eng.builtTypes(), assumed: cc.made, written: cc.written}
+	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil, consts: s.eng.fieldConsts(), built: s.eng.builtTypes(), fields: s.eng.fieldAnswers(), assumed: cc.made, written: cc.written}
 	for _, a := range argv {
 		if a.Kind == sg.KConst && a.Const != nil {
 			ci.anyConst = true
@@ -704,7 +727,7 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 			return false
 		}
 	}
-	if !ci.anyConst && !ci.anyTyped && !hasFuncGuard(gs) {
+	if !ci.anyConst && !ci.anyTyped && !hasCallerGuard(gs) {
 		return true
 	}
 	for _, g := range gs {
@@ -713,6 +736,13 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 		}
 		if g.disp != nil {
 			if len(g.Params) != 1 || g.Params[0] >= len(ci.argv) {
+				continue
+			}
+			if g.disp.field != "" {
+				// (the object, not the receiver, is what is passed: its own type says nothing here)
+				if ci.written && ci.heldExcludes(g.disp, ci.argv[g.Params[0]]) {
+					return false
+				}
 				continue
 			}
 			if g.disp.env != "" {
@@ -757,11 +787,11 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 	return true
 }
 
-// hasFuncGuard reports whether one of the guards says which function a flow went through
-// (a call of a function value): the caller may know.
-func hasFuncGuard(gs []Guard) bool {
+// hasCallerGuard reports whether one of the guards can be decided by the caller with no constant and no type of an
+// argument: which function a flow went through (a call of a function value), or what a field of an argument holds.
+func hasCallerGuard(gs []Guard) bool {
 	for _, g := range gs {
-		if g.disp != nil && (g.disp.fnID != "" || g.disp.env != "") {
+		if g.disp != nil && (g.disp.fnID != "" || g.disp.env != "" || g.disp.field != "") {
 			return true
 		}
 	}

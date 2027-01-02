@@ -226,10 +226,12 @@ type Engine struct {
 	kinds          *kindTags // kindtag.go
 
 	// consts is what the program says of the constants its fields hold (fieldconsts.go)
-	constsOnce sync.Once
-	consts     *fieldConsts
-	builtOnce  sync.Once // built is made when first asked for (builttype.go)
-	built      *builtTypes
+	constsOnce  sync.Once
+	consts      *fieldConsts
+	objectsOnce sync.Once // objects is made when first asked for (fieldguards.go)
+	objects     *fieldAnswers
+	builtOnce   sync.Once // built is made when first asked for (builttype.go)
+	built       *builtTypes
 
 	// implsIndex are the implementations of the trait methods that the program has, by the last name of the
 	// trait and the method (callrows.go, methodImpls)
