@@ -116,7 +116,7 @@ func (s *state) fieldPaths(v *sg.Value, names []string) (paths []string, why str
 				for _, st := range append(append([]string(nil), steps...), n) {
 					q = pathJoin(q, st)
 				}
-				if key, _ := s.trunc(q, s.k()); !seen[key] {
+				if key, _ := s.trunc(unknownRoot, q, s.k()); !seen[key] {
 					seen[key] = true
 					out = append(out, q)
 				}
