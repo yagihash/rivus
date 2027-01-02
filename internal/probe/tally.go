@@ -21,6 +21,8 @@ type Tally struct {
 	NoRow int
 	// Failed are the functions of the packages that could not be probed.
 	Failed int
+	// NotLoaded and NotStarted are the functions of the packages that could not be loaded and of those not begun.
+	NotLoaded, NotStarted int
 }
 
 // TallyOf counts the reports.
@@ -30,6 +32,10 @@ func TallyOf(reports []PackageReport) Tally {
 		switch r.Outcome {
 		case Failed:
 			t.Failed += len(r.Symbols)
+		case NotLoaded:
+			t.NotLoaded += len(r.Symbols)
+		case NotStarted:
+			t.NotStarted += len(r.Symbols)
 		case OutOfTime, OutOfMemory:
 			t.Cut[r.Outcome] += len(r.Symbols)
 		case Done:

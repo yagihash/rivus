@@ -16,6 +16,8 @@ func TestRunRefusesFlagsThatDoNothing(t *testing.T) {
 	}{
 		{[]string{"-func", "a.F", "-json", "x.json"}, "-json go with"},
 		{[]string{"-func", "a.F", "-package-timeout", "1m", "-max-memory", "1"}, "-max-memory, -package-timeout go with"},
+		{[]string{"-func", "a.F", "-stop-after", "1m"}, "-stop-after go with"},
+		{[]string{"-bundled", "std", "-resume"}, "give -json"},
 		{[]string{"-rows"}, "give -rules"},
 		{[]string{"-rows", "-bundled", "std"}, "give -rules"},
 	} {
@@ -50,6 +52,21 @@ func TestPrintSaysWhatWasTrusted(t *testing.T) {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("no %q in:\n%s", want, b.String())
 		}
+	}
+}
+
+// A package that cannot be loaded is printed as that, with what the go command said of it, without its control characters.
+func TestPrintSaysWhatCannotBeLoaded(t *testing.T) {
+	var b strings.Builder
+	printPackage(&b, probe.PackageReport{Package: "p", Symbols: []string{"p.F"}, Outcome: probe.NotLoaded, Err: "no module\x1b[31m"}, false)
+	if want := "p: not loaded, 1 functions: no module[31m\n"; b.String() != want {
+		t.Errorf("%q, want %q", b.String(), want)
+	}
+	if err := printTally(&b, []probe.PackageReport{{Outcome: probe.NotLoaded, Symbols: []string{"p.F"}}, {Outcome: probe.NotStarted, Symbols: []string{"q.F", "q.G"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "not loaded: 1; not started: 2;"; !strings.Contains(b.String(), want) {
+		t.Errorf("no %q in:\n%s", want, b.String())
 	}
 }
 
