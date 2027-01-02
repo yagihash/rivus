@@ -1,7 +1,6 @@
 package sites
 
 import (
-	"reflect"
 	"slices"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -37,16 +36,21 @@ func (e *entryEnv) settle(fn *ir.Func, at *IRRef, in ir.Instr, call CallShape, o
 }
 
 // readBy says whether the sinks of the category of s among others read every place of the call that s reads: an operand
-// that s reads whole they read whole, and a part of one they read whole or that same part. It is false for a sink that
-// reads no operand here, and for one of variadic elements that none of the others names in the same way.
+// that s reads whole they read whole, a part of one they read whole or that same part, and a variadic element they name
+// or read with all the others. It is false for a sink that reads nothing.
 func readBy(call CallShape, s model.Sink, others []model.Sink) bool {
 	others = slices.DeleteFunc(slices.Clone(others), func(o model.Sink) bool { return o.Category != s.Category })
-	if !s.Varargs.Empty() && !slices.ContainsFunc(others, func(o model.Sink) bool { return reflect.DeepEqual(o.Varargs, s.Varargs) }) {
-		return false
-	}
 	own := []model.Sink{s}
 	whole, parts := wholeOperands(own, call), SinkPartsAt(own, call)
 	theirs, theirParts := wholeOperands(others, call), SinkPartsAt(others, call)
+	// Elements named by number are read by a sink that names them, or that reads their slice (the last operand) whole,
+	// as `varargs` does.
+	named := func(i int) bool {
+		return slices.ContainsFunc(others, func(o model.Sink) bool { return slices.Contains(o.Varargs.Index, i) })
+	}
+	if !slices.Contains(theirs, call.N-1) && slices.ContainsFunc(s.Varargs.Index, func(i int) bool { return !named(i) }) {
+		return false
+	}
 	for _, p := range whole {
 		if !slices.Contains(theirs, p) {
 			return false
@@ -65,7 +69,7 @@ func readBy(call CallShape, s model.Sink, others []model.Sink) bool {
 			return false
 		}
 	}
-	return len(others) > 0 && len(whole)+len(parts) > 0
+	return len(others) > 0 && (len(whole)+len(parts) > 0 || !s.Varargs.Empty())
 }
 
 // wholeOperands are the operands of the call that the sinks read whole, the receiver among them.

@@ -81,11 +81,23 @@ func TestSettleComparesParts(t *testing.T) {
 	whole := model.Sink{Category: "xss", Args: []int{0}}
 	recv := model.Sink{Category: "xss", Args: model.NoArgs(), Recv: true}
 	recvPart := model.Sink{Category: "xss", Args: model.NoArgs(), Parts: []model.SinkPart{{Recv: true, Field: "A"}}}
+	// the variadic elements of the last operand, which arg0 of this call is as a whole
+	vararg := func(i int) model.Sink {
+		return model.Sink{Category: "xss", Args: model.NoArgs(), Varargs: model.VarargSet{Index: []int{i}}}
+	}
+	every := model.Sink{Category: "xss", Args: model.NoArgs(), Varargs: model.VarargSet{All: true}}
 	for _, tc := range []struct {
 		name       string
 		left, gone model.Sink
 		counted    int
 	}{
+		{"the same variadic element", vararg(0), vararg(0), 0},
+		{"another variadic element", vararg(1), vararg(0), 1},
+		{"every variadic element over one", every, vararg(0), 0},
+		{"one variadic element under every one", vararg(0), every, 1},
+		{"the whole slice over an element", whole, vararg(0), 0},
+		{"every element over the whole slice", every, whole, 0},
+		{"one element under the whole slice", vararg(0), whole, 1},
 		{"another part", part("B"), part("A"), 1},
 		{"the same part", part("A"), part("A"), 0},
 		{"the whole over a part", whole, part("A"), 0},
