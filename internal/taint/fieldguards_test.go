@@ -175,8 +175,17 @@ func TestReceiverParam(t *testing.T) {
 
 // testdata/ir/dart_heldrecv.jsonl is the IR that rivus-dart gives for testdata/dart/cases/heldrecv.
 func TestReceiverReadFromAFieldInDart(t *testing.T) {
-	dir := "../../testdata/dart/cases/heldrecv"
-	f, err := os.Open("../../testdata/ir/dart_heldrecv.jsonl")
+	checkReceivers(t, runDartCase(t, "heldrecv"), []string{
+		"literalC", "factoryC", "setterC", "passedOnC",
+		"writtenTwiceF", "writtenByCalleeF", "writtenByCascadeF", "writtenThroughListF", "writtenThroughDynamicF", "writtenByHeirF",
+	})
+}
+
+// runDartCase analyses testdata/ir/dart_<name>.jsonl with the rules of testdata/dart/cases/<name>.
+func runDartCase(t *testing.T, name string) *Result {
+	t.Helper()
+	dir := "../../testdata/dart/cases/" + name
+	f, err := os.Open("../../testdata/ir/dart_" + name + ".jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,9 +199,5 @@ func TestReceiverReadFromAFieldInDart(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules := testutil.Layered(t, nil, dir+"/rules.yaml", dir+"/rules.rules.yaml")
-	res := New(g, ir.NewStreamTexts(prog), sites.Enumerate(ir.MemSource(prog), ir.NewStreamTexts(prog), rules), rules, DefaultOptions()).Run()
-	checkReceivers(t, res, []string{
-		"literalC", "factoryC", "setterC", "passedOnC",
-		"writtenTwiceF", "writtenByCalleeF", "writtenByCascadeF", "writtenThroughListF", "writtenThroughDynamicF", "writtenByHeirF",
-	})
+	return New(g, ir.NewStreamTexts(prog), sites.Enumerate(ir.MemSource(prog), ir.NewStreamTexts(prog), rules), rules, DefaultOptions()).Run()
 }
