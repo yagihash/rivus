@@ -259,7 +259,22 @@ class FnLower {
       out.params.add(Param(name, typeId(t), typeClass(t), displayType(t)));
       final byDefault = _defaultOf(key);
       emit('param', dsts: [l], at: at, more: {'index': i, if (byDefault != null) 'const': byDefault});
+      if (key is FormalParameterElement) _usedByDefault(key.constantInitializer, at);
       bind(key, l);
+    }
+  }
+
+  /// A default value is written only when it is a literal (_defaultOf), so no instruction says that a function it names (itself, or
+  /// in a list, a map, a record or a const object) is used as a value: code that reads the parameter calls it with what it likes,
+  /// which the core has to know. A copy of the function says so.
+  void _usedByDefault(Expression? byDefault, Pos at) {
+    final found = _NamedFunctions();
+    byDefault?.accept(found);
+    for (final fn in found.functions) {
+      final named = tmp(null);
+      emit('make_closure', dsts: [named], args: const [], at: at, more: {'func': funcId(fn)});
+      // (a use: a closure that nothing takes is no instruction of the graph)
+      emit('copy', dsts: [tmp(null)], args: [named], at: at);
     }
   }
 
@@ -1025,4 +1040,23 @@ class FnLower {
   int closure(FunctionExpression fe, {String? name, Object? selfKey}) => lowerClosure(this, fe, name: name, selfKey: selfKey);
 
   int nextClosure() => ++_closures;
+}
+
+/// The functions that an expression names as values (a const expression calls none, but for const constructors).
+class _NamedFunctions extends RecursiveAstVisitor<void> {
+  final functions = <ExecutableElement>[];
+
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) {
+    final el = node.element;
+    if (el is TopLevelFunctionElement || el is MethodElement && el.isStatic || el is ConstructorElement && node.parent is DotShorthandPropertyAccess) {
+      functions.add(el as ExecutableElement);
+    }
+  }
+
+  @override
+  void visitConstructorReference(ConstructorReference node) {
+    final ctor = node.constructorName.element;
+    if (ctor != null) functions.add(ctor);
+  }
 }

@@ -230,6 +230,9 @@ func (s *state) recordFinding(origin string, site *sites.Site, label string, ste
 	if s.inDep() && s.eng.deps != nil && s.eng.deps.inside[site.ID] != nil {
 		return // data that reaches a sink inside a dependency with no call of the project to report it at
 	}
+	if s.heldNever(guards) {
+		return // no call of the function passes an object that this way can be taken with (heldnever.go)
+	}
 	k := findingKey{origin, site.ID}
 	rf := s.findings[k]
 	if rf == nil {
