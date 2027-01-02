@@ -484,3 +484,18 @@ func ByDeep() {
 	c.Name = lib.Source() // @source(deep)
 	byDeep(c)
 }
+
+// the copy is the second result of a call
+func second(c Conf) (Conf, Conf) { return Conf{}, c }
+
+func bySecond(a *Conf) {
+	_, v := second(*a)
+	*a = v
+	lib.Sink(a.Name) // @sink(second)
+}
+
+func BySecond() {
+	c := newConf()
+	c.Name = lib.Source() // @source(second)
+	bySecond(c)
+}

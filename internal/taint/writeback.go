@@ -41,7 +41,7 @@ func (s *state) writtenBack(fn *sg.Func, v *sg.Value, rel string, depth int, oth
 		return sameFate(len(in.Args), func(i int) backFate { return s.writtenBack(fn, in.Args[i], rel, depth+1, other) })
 	}
 	if in.Op == ir.OpCall {
-		return s.writtenByCallee(fn, in, rel, depth, other)
+		return s.writtenByCallee(fn, v, rel, depth, other)
 	}
 	if in.Op != ir.OpLoad || !isAlloc(in.Args[0]) {
 		return other(v)
@@ -79,12 +79,13 @@ func (s *state) writtenBack(fn *sg.Func, v *sg.Value, rel string, depth int, oth
 	return backUnknown // written in another block, on a way that is not followed
 }
 
-// writtenByCallee is writtenBack of the result of a call: what every return of the function gives. Inside the callee only a constant is
+// writtenByCallee is writtenBack of v, a result of a call: what every return of the function gives. Inside the callee only a constant is
 // known to be another value than what was given to it.
-func (s *state) writtenByCallee(fn *sg.Func, call *sg.Instr, rel string, depth int, other func(*sg.Value) backFate) backFate {
+func (s *state) writtenByCallee(fn *sg.Func, v *sg.Value, rel string, depth int, other func(*sg.Value) backFate) backFate {
+	call := v.Instr
 	f := s.bodyOnlyCallee(fn, call)
 	if f == nil || len(call.Dsts) != 1 || depth >= writtenDepth {
-		return other(call.Dsts[0])
+		return other(v)
 	}
 	inside := func(v *sg.Value) backFate {
 		if v.Kind == sg.KParam {
