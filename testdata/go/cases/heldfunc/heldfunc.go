@@ -170,6 +170,34 @@ func methodValueMergedF() {
 	dump(lib.Source(), w)
 }
 
+// Keeper has one place that makes a method value of it, so that the call below is bound to what that place binds.
+type Keeper interface{ Keep(s string) }
+
+type KA struct{}
+
+func (KA) Keep(s string) { A{}.Put(s) }
+
+type KB struct{}
+
+func (KB) Keep(s string) { B{}.Put(s) }
+
+var kept func(string)
+
+// keep calls the method value that the call before made, not the one it makes.
+func keep(x Keeper, s string) {
+	w := x.Keep
+	old := kept
+	kept = w
+	if old != nil {
+		old(s)
+	}
+}
+
+func methodValueKeptF() {
+	keep(KB{}, "k")
+	keep(KA{}, lib.Source())
+}
+
 // Run calls every scenario.
 func Run() {
 	other()
@@ -191,4 +219,5 @@ func Run() {
 	methodValueMadeTwiceF()
 	methodValueNotToldF()
 	methodValueMergedF()
+	methodValueKeptF()
 }

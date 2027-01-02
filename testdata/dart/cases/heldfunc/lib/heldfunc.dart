@@ -126,6 +126,49 @@ void methodValueNotToldF() {
   flushTo(pick(), source());
 }
 
+// Two tear-offs of one method reach one call: each bound its own value.
+void methodValueReassignedF() {
+  final a = X(A());
+  final b = X(B());
+  var w = b.out.put;
+  if (source() == '') {
+    w = a.out.put;
+  }
+  w(source());
+}
+
+void methodValueOneOfF() {
+  final a = X(A());
+  final b = X(B());
+  final w = source() == '' ? a.out.put : b.out.put;
+  w(source());
+}
+
+void orPassed(void Function(String) w, Out x, String s) {
+  if (source() == '') {
+    w = x.put;
+  }
+  w(s);
+}
+
+void methodValuePassedOrF() {
+  final b = X(B());
+  orPassed(b.out.put, A(), source());
+}
+
+void Function(String)? kept;
+
+void methodValueKeptF() {
+  final a = X(A());
+  final b = X(B());
+  kept = b.out.put;
+  var w = a.out.put;
+  if (source() == '') {
+    w = kept!;
+  }
+  w(source());
+}
+
 void main() {
   other();
   funcFieldC();
@@ -139,4 +182,8 @@ void main() {
   methodValueParamC();
   methodValueTwiceF();
   methodValueNotToldF();
+  methodValueReassignedF();
+  methodValueOneOfF();
+  methodValuePassedOrF();
+  methodValueKeptF();
 }

@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"slices"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -15,6 +17,18 @@ import (
 // closure may hold a variable that is written after it is made.
 func bindsReceiver(fn *sg.Func, recv *sg.Value) bool {
 	return recv.Kind == sg.KFreeVar && ir.IsMethodWrapper(ir.FuncID(fn.ID))
+}
+
+// boundByCalled says whether v, an argument of the method value fn at this call, is what the value that is called bound:
+// the call is of the make_closure itself, or of a copy of it. A value that only may be it (two tear-offs merged, one kept from an earlier
+// call) is called with the binding of one of them (CandidateBindings), and another one runs with another receiver.
+func (ci *callInfo) boundByCalled(fn *sg.Func, v *sg.Value) bool {
+	if ci.instr.Callee == nil || ci.instr.Callee.Kind != ir.CalleeValue || len(ci.instr.Args) == 0 {
+		return false
+	}
+	called := throughCopies(ci.instr.Args[0])
+	return called.Kind == sg.KResult && called.Instr != nil && called.Instr.Op == ir.OpMakeClosure &&
+		string(called.Instr.IR.Func) == fn.ID && slices.Contains(called.Instr.Args, v)
 }
 
 // boundValue is the value that v binds, when v is the method value of the guard's wrapper, made where the walk sees it.
@@ -50,6 +64,9 @@ func (ci *callInfo) liftedSpec(g Guard) (*sg.Value, *dispatchSpec, bool) {
 		}
 	}
 	if d.captured {
+		if !ci.boundByCalled(g.fn, arg) {
+			return nil, nil, false
+		}
 		d.captured = false
 		param, field, ok := receiverParam(ci.fn, arg)
 		d.field = field

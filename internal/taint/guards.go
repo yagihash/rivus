@@ -754,7 +754,7 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 				continue
 			}
 			if g.disp.captured {
-				if ci.written && ci.boundExcludes(g.disp, ci.argv[g.Params[0]]) {
+				if v := ci.argv[g.Params[0]]; ci.written && ci.boundByCalled(g.fn, v) && ci.boundExcludes(g.disp, v) {
 					return false
 				}
 				continue

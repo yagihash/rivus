@@ -20,6 +20,7 @@ func TestReceiverOfAFunctionValue(t *testing.T) {
 		"funcFieldTwiceF", "funcFieldGlobalF", "funcFieldNamedF", "funcFieldNotToldF", "funcFieldNothingStoredF",
 		"methodValueC", "methodValueMadeC", "methodValueDirectC", "methodValueRelayedC", "methodValueParamC", "methodValueKnownC",
 		"methodValueTwiceF", "methodValueMadeTwiceF", "methodValueNotToldF", "methodValueMergedF",
+		"methodValueKeptF",
 	})
 }
 
@@ -96,6 +97,36 @@ func TestBoundGuard(t *testing.T) {
 	}
 }
 
+// What the method value bound is the value at hand only where the call is of that make_closure itself: a value that may
+// be one of several (merged, read back from a global) is called with the binding of one of them.
+func TestBoundByCalled(t *testing.T) {
+	const wrapper = "a.I.Put$bound"
+	made, other := &sg.Value{Kind: sg.KResult}, &sg.Value{Kind: sg.KResult}
+	closure := &sg.Value{Kind: sg.KResult, Instr: &sg.Instr{Op: ir.OpMakeClosure, IR: &sg.InstrInfo{Func: wrapper}, Args: []*sg.Value{made}}}
+	merged := &sg.Value{Kind: sg.KResult, Instr: &sg.Instr{Op: sg.OpPhi, Args: []*sg.Value{closure}}}
+	copied := &sg.Value{Kind: sg.KResult, Instr: &sg.Instr{Op: ir.OpCopy, Args: []*sg.Value{closure}}}
+	for _, c := range []struct {
+		name   string
+		kind   ir.CalleeKind
+		called *sg.Value
+		fn     string
+		v      *sg.Value
+		want   bool
+	}{
+		{"the make_closure itself", ir.CalleeValue, closure, wrapper, made, true},
+		{"a copy of it", ir.CalleeValue, copied, wrapper, made, true},
+		{"a value that may be it", ir.CalleeValue, merged, wrapper, made, false},
+		{"a make_closure of another function", ir.CalleeValue, closure, "a.J.Put$bound", made, false},
+		{"another value than it bound", ir.CalleeValue, closure, wrapper, other, false},
+		{"no call of a value", ir.CalleeStatic, closure, wrapper, made, false},
+	} {
+		ci := &callInfo{instr: &sg.Instr{Callee: &ir.Callee{Kind: c.kind}, Args: []*sg.Value{c.called}}}
+		if got := ci.boundByCalled(&sg.Func{ID: c.fn}, c.v); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 // A guard of a bound value is not decided by stand-ins for the arguments.
 func TestBoundGuardOfStandIns(t *testing.T) {
 	const wrapper = "a.I.Put$bound"
@@ -115,8 +146,9 @@ func TestBoundGuardOfStandIns(t *testing.T) {
 		d := c.d
 		d.recv, d.all = "a.B", []string{"a.A", "a.B"}
 		for _, written := range []bool{true, false} {
-			ci := &callInfo{fn: &sg.Func{ID: "a.f"}, argv: []*sg.Value{c.arg}, written: written, anyTyped: true, built: built}
-			if got := ci.feasible([]Guard{{Params: []int{0}, disp: &d}}); got == written {
+			called := &sg.Instr{Callee: &ir.Callee{Kind: ir.CalleeValue}, Args: []*sg.Value{closure}}
+			ci := &callInfo{fn: &sg.Func{ID: "a.f"}, instr: called, argv: []*sg.Value{c.arg}, written: written, anyTyped: true, built: built}
+			if got := ci.feasible([]Guard{{Params: []int{0}, disp: &d, fn: &sg.Func{ID: wrapper}}}); got == written {
 				t.Errorf("%s, written %v: feasible = %v", name, written, got)
 			}
 		}
@@ -129,5 +161,6 @@ func TestReceiverOfAFunctionValueInDart(t *testing.T) {
 		"funcFieldC", "funcFieldPassedOnC", "funcFieldTwiceF", "funcFieldByClosureF",
 		"methodValueC", "methodValueMadeC", "methodValueDirectC", "methodValueRelayedC", "methodValueParamC",
 		"methodValueTwiceF", "methodValueNotToldF",
+		"methodValueReassignedF", "methodValueOneOfF", "methodValuePassedOrF", "methodValueKeptF",
 	})
 }
